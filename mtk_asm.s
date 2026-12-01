@@ -1,6 +1,6 @@
 ***************************************************************
 ** mtk_asm.s : カーネル本体（アセンブラ側）(テキスト 2.5.3 節 p.38-41)
-**   担当: タスク切替え（          ）・タイマ（          ）・セマフォ（          ）
+**   担当: タスク切替え（安森）・タイマ（          ）・セマフォ（          ）
 **
 **   C の大域変数・関数は .extern で参照する（mtk_c.h と名前を合わせる）．
 **   TCB のオフセットは mtk_c.h の TCB_TYPE と必ず合わせる．
@@ -47,7 +47,14 @@
 **   init_stack の積み方と順番を合わせる（注意事項 2 p.43）．
 ***************************************************************
 first_task:
-	| TODO
+	lea.l	task_tab, %a0           | task_tab の先頭番地
+	move.l	curr_task, %d0          | curr_task (int = 4バイト) を取得
+	mulu.w	#TCB_SIZE, %d0          | オフセット = curr_task * 20
+	adda.l	%d0, %a0                | %a0 = &task_tab[curr_task]
+	move.l	TCB_STACK_PTR(%a0), %sp | SSP を回復
+	move.l	(%sp)+, %a0             | スタックから USP を取り出す
+	move.l	%a0, %usp               | USP を回復
+	movem.l	(%sp)+, %d0-%d7/%a0-%a6 | 汎用レジスタ 15 本を回復
 	rte
 
 ***************************************************************
@@ -87,8 +94,29 @@ pv_handler:
 **               (6) USP, %D0-%D7/%A0-%A6 を回復   (7) RTE
 ***************************************************************
 swtch:
-	| TODO
-	rts                         | 仮実装 (完成したら RTE で終える)
+	move.w	%sr, -(%sp)             | (1) SR を積む (戻り番地 PC の直下)
+	movem.l	%d0-%d7/%a0-%a6, -(%sp) | (2) 汎用レジスタ 15 本を退避
+	move.l	%usp, %a0               |     USP を取得 (%a0 は退避済み)
+	move.l	%a0, -(%sp)             |     USP を退避
+
+	lea.l	task_tab, %a0           | (3) 現在の SSP を curr_task の TCB に保存
+	move.l	curr_task, %d0
+	mulu.w	#TCB_SIZE, %d0
+	adda.l	%d0, %a0
+	move.l	%sp, TCB_STACK_PTR(%a0)
+
+	move.l	next_task, curr_task    | (4) curr_task = next_task
+
+	lea.l	task_tab, %a0           | (5) 新しい curr_task の TCB から SSP を回復
+	move.l	curr_task, %d0
+	mulu.w	#TCB_SIZE, %d0
+	adda.l	%d0, %a0
+	move.l	TCB_STACK_PTR(%a0), %sp
+
+	move.l	(%sp)+, %a0             | (6) USP を回復
+	move.l	%a0, %usp
+	movem.l	(%sp)+, %d0-%d7/%a0-%a6 |     汎用レジスタ15本を回復
+	rte                            | (7)SRとPCを回復して新タスクへ
 
 ***************************************************************
 ** hard_clock : タイマ割込みで呼ばれる (p.41)
