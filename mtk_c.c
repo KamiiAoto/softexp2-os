@@ -128,7 +128,10 @@ void wakeup(int ch)
  ***************************************************************/
 void p_body(int id)
 {
-    /* TODO */
+    semaphore[id].count--; /* (1)カウント-1 */
+    if (semaphore[id].count < 0){ /*(2)0未満（獲得できない）ならsleep*/
+        sleep(id);
+    } 
 }
 
 /***************************************************************
@@ -138,5 +141,8 @@ void p_body(int id)
  ***************************************************************/
 void v_body(int id)
 {
-    /* TODO */
+    semaphore[id].count++; /* (1)カウント+1 */
+    if (semaphore[id].count <= 0){ /*(2)0以下（起こすスペースあり）ならwakeup*/
+        wakeup(id);
+    } 
 }
