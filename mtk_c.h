@@ -39,6 +39,7 @@
  * 型 (p.33-35)
  ***************/
 typedef int TASK_ID_TYPE;
+typedef int SEMAPHORE_ID_TYPE;           /*追加*/
 
 /* TCB (Task Control Block)．添字 = タスク ID (0 番は使わない) */
 typedef struct {
@@ -87,6 +88,12 @@ void sleep(int ch);
 void wakeup(int ch);
 void p_body(int id);
 void v_body(int id);
+
+/*デバック表示(D3:readyキュー, D4:セマフォのキュー)　←追加*/
+void show_ready(void);
+void show_sem(SEMAPHORE_ID_TYPE sem_id);
+void show_all_queues(void);
+
 
 /***************
  * mtk_asm.s のルーチン (2.5.3 節)
