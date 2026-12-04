@@ -10,40 +10,58 @@
 #include <stdio.h>
 #include "mtk_c.h"
 
-/* テーマ1 と同じ．libc の exit の代わり */
+extern void outbyte(unsigned char c);
+
+/* プログラム終了処理 */
 void exit(int status)
 {
-    for (;;)
-        ;
+    for (;;) {
+    }
 }
 
-/***************************************************************
- * ユーザタスク．TODO: 2.5.7 (p.43-48) のテストに置き換える
- ***************************************************************/
+/* 出力間隔の調整 */
+static void delay(void)
+{
+    volatile unsigned long i;
+
+    for (i = 0; i < 100000; i++) {
+    }
+}
+
+/* ユーザタスク1 */
 void task1(void)
 {
     while (1) {
-        /* TODO */
+        outbyte('A');
+        delay();
     }
 }
 
+/* ユーザタスク2 */
 void task2(void)
 {
     while (1) {
-        /* TODO */
+        outbyte('B');
+        delay();
     }
 }
 
+/* メインプログラム */
 int main(void)
 {
+    /* カーネルの初期化 */
     init_kernel();
 
-    /* TODO: セマフォの初期値 (begin_sch の前で入れる p.43) */
-    /* semaphore[0].count = 1; */
+    /* セマフォの初期値 */
+    semaphore[0].count = 1;
+    semaphore[1].count = 1;
 
+    /* ユーザタスクの登録 */
     set_task(task1);
     set_task(task2);
 
-    begin_sch();                /* 戻ってこない */
+    /* マルチタスク処理の開始 */
+    begin_sch();
+
     return 0;
 }

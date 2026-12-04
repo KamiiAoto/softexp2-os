@@ -20,7 +20,34 @@
  ***************************************************************/
 void init_kernel(void)
 {
-    /* TODO */
+    int i;
+
+    /* TCBの初期化 */
+    for (i = 0; i <= NUMTASK; i++) {
+        task_tab[i].task_addr = 0;
+        task_tab[i].stack_ptr = 0;
+        task_tab[i].priority = 0;
+        task_tab[i].status = UNDEFINED;
+        task_tab[i].next = NULLTASKID;
+    }
+
+    /* タスク管理変数の初期化 */
+    curr_task = NULLTASKID;
+    new_task = NULLTASKID;
+    next_task = NULLTASKID;
+
+    /* readyキューの初期化 */
+    ready = NULLTASKID;
+
+    /* TRAP #1の割り込みベクタの設定 */
+    *(void (* volatile *)(void))0x84 = pv_handler;
+
+    /* セマフォの初期化 */
+    for (i = 0; i < NUMSEMAPHORE; i++) {
+        semaphore[i].count = 0;
+        semaphore[i].nst = 0;
+        semaphore[i].task_list = NULLTASKID;
+    }
 }
 
 /***************************************************************
@@ -33,22 +60,86 @@ void init_kernel(void)
  ***************************************************************/
 void set_task(void (*func)())
 {
-    /* TODO */
+    TASK_ID_TYPE id;
+
+    new_task = NULLTASKID;
+
+    /* 空いているTCBを探す */
+    for (id = 1; id <= NUMTASK; id++) {
+        if (task_tab[id].status == UNDEFINED) {
+            new_task = id;
+            break;
+        }
+    }
+
+    /* 空きがなければ登録しない */
+    if (new_task == NULLTASKID || func == 0) {
+        return;
+    }
+
+    /* タスク情報の登録 */
+    task_tab[new_task].task_addr = func;
+    task_tab[new_task].priority = 0;
+    task_tab[new_task].next = NULLTASKID;
+
+    /* スタックの初期化 */
+    task_tab[new_task].stack_ptr = init_stack(new_task);
+
+    if (task_tab[new_task].stack_ptr == 0) {
+        task_tab[new_task].task_addr = 0;
+        new_task = NULLTASKID;
+        return;
+    }
+
+    /* 使用中の状態に変更 */
+    task_tab[new_task].status = 1;
+
+    /* readyキューに追加 */
+    addq(&ready, new_task);
 }
 
-/***************************************************************
- * init_stack(id) : タスク id のスーパバイザスタックを初期化する (p.36, 図 2.8 p.37)
- *   【入力】id = タスク ID
- *   【戻り値】図 2.8 の (*) の番地 (TCB の stack_ptr に入れる値)
- *   【処理内容】上から initial PC (4B) → initial SR = 0x0000 (2B)
- *               → レジスタ 15 本分 (60B) → initial USP (4B) の順に積む．
- *               PC と USP には番地を入れる．SR は unsigned short * で積む．
- *               stacks[] の添字は id - 1 (p.32)．
- ***************************************************************/
+/******************************************************/
+
 void *init_stack(TASK_ID_TYPE id)
 {
-    /* TODO */
-    return 0;                   /* 仮実装 */
+    unsigned char *sp;
+    unsigned long pc;
+    unsigned long usp;
+    int i;
+
+    if (id < 1 || id > NUMTASK) {
+        return 0;
+    }
+
+    sp = (unsigned char *)stacks[id - 1].sstack
+         + STKSIZE;
+
+    usp = (unsigned long)
+          (stacks[id - 1].ustack + STKSIZE);
+
+    pc = (unsigned long)task_tab[id].task_addr;
+
+    if (((unsigned long)sp & 1UL) ||
+        (usp & 1UL)) {
+        return 0;
+    }
+
+    for (i = 0; i < 4; i++) {
+        *(--sp) = (unsigned char)(pc >> (8 * i));
+    }
+
+    *(--sp) = 0;
+    *(--sp) = 0;
+
+    for (i = 0; i < 60; i++) {
+        *(--sp) = 0;
+    }
+
+    for (i = 0; i < 4; i++) {
+        *(--sp) = (unsigned char)(usp >> (8 * i));
+    }
+
+    return (void *)sp;
 }
 
 /***************************************************************
@@ -60,7 +151,19 @@ void *init_stack(TASK_ID_TYPE id)
  ***************************************************************/
 void begin_sch(void)
 {
-    /* TODO */
+    /* readyキューから最初のタスクを取り出す */
+    curr_task = removeq(&ready);
+
+    /* 実行可能なタスクが存在しない場合 */
+    if (curr_task == NULLTASKID) {
+        return;
+    }
+
+    /* タイマの初期化 */
+    init_timer();
+
+    /* 最初のタスクを起動 */
+    first_task();
 }
 
 /***************************************************************
