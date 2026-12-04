@@ -170,8 +170,14 @@ hard_clock:
 **               動作確認は 1 秒程度の周期で (p.41)．
 ***************************************************************
 init_timer:
+	movem.l %d2, -(%sp)
 	move.l	#SYSCALL_NUM_RESET_TIMER, %d0
 	trap #0
+	move.l	#SYSCALL_NUM_SET_TIMER, %d0
+	move.l	#10000, %d1
+	move.l	#hard_clock, %d2
+	trap #0
+	movem.l (%sp)+, %d2
 	rts
 
 ***************************************************************
