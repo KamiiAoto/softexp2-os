@@ -198,7 +198,9 @@ TASK_ID_TYPE removeq(TASK_ID_TYPE *q)
  ***************************************************************/
 void sched(void)
 {
-    /* TODO */
+  next_task = removeq(&ready);
+  if (next_task == NULLTASKID)
+    while (1) {}
 }
 
 /***************************************************************
@@ -209,7 +211,9 @@ void sched(void)
  ***************************************************************/
 void sleep(int ch)
 {
-    /* TODO */
+  addq(&semaphore[ch].task_list, curr_task);
+  sched();
+  swtch();
 }
 
 /***************************************************************
@@ -220,7 +224,10 @@ void sleep(int ch)
  ***************************************************************/
 void wakeup(int ch)
 {
-    /* TODO */
+  TASK_ID_TYPE id = removeq(&semaphore[ch].task_list);
+
+  if (id != NULLTASKID)
+    addq(&ready, id);
 }
 
 /***************************************************************
