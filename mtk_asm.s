@@ -159,7 +159,13 @@ swtch:
 **   D2 の段階では RTS だけにしてタイマを確認する (p.42)．
 ***************************************************************
 hard_clock:
-	| TODO
+	movem.l %d0, -(%sp)
+	addq.l 	#1, hc_count
+	move.l 	hc_count, %d0
+	and.l 	#1, %d0
+	addi.l  #'0', %d0
+	move.b 	%d0, 0x00d00039 
+	movem.l (%sp)+, %d0
 	rts
 
 ***************************************************************
@@ -187,3 +193,10 @@ init_timer:
 | skipmt:
 |	| TODO
 |	rts
+
+
+** 一時的（後で削除予定）**
+.section .bss
+.even
+hc_count:
+		.ds.l 	1 		| hard_clock が呼ばれた回数（起動時に crt0 が 0 にする）
