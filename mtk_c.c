@@ -160,8 +160,7 @@ void begin_sch(void)
     }
 
     /* タイマの初期化 */
-    /* [TEMP: D1 テスト] タイマ OFF．main へマージする前に revert する */
-    /* init_timer(); */
+    init_timer();
 
     /* 最初のタスクを起動 */
     first_task();
