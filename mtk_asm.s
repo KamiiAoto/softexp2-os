@@ -160,6 +160,10 @@ swtch:
 ***************************************************************
 hard_clock:
 	movem.l %d0-%d1/%a0-%a1, -(%sp)
+	move.l 	curr_task, -(%sp)
+	pea.l 	ready
+	jsr 	addq
+	addq.l 	#8, %sp
 	movem.l (%sp)+, %d0-%d1/%a0-%a1
 	rts
 
