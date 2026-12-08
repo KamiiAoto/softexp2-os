@@ -176,7 +176,22 @@ void begin_sch(void)
  ***************************************************************/
 void addq(TASK_ID_TYPE *q, TASK_ID_TYPE id)
 {
-    /* TODO */
+  TASK_ID_TYPE t;
+  
+  if (id == NULLTASKID)
+    return;
+
+  task_tab[id].next = NULLTASKID;  /*新しい末尾*/
+
+  if (*q == NULLTASKID) {           /*空キューを先頭に*/
+    *q = id;
+    return;
+  }
+
+  t = *q;
+  while (task_tab[t].next != NULLTASKID)  /*末尾を探す*/
+    t = task_tab[t].next;
+  task_tab[t].next = id;
 }
 
 /***************************************************************
@@ -186,8 +201,13 @@ void addq(TASK_ID_TYPE *q, TASK_ID_TYPE id)
  ***************************************************************/
 TASK_ID_TYPE removeq(TASK_ID_TYPE *q)
 {
-    /* TODO */
-    return NULLTASKID;          /* 仮実装: 常に空 */
+  TASK_ID_TYPE id = *q;
+
+  if (id != NULLTASKID) {
+    *q = task_tab[id].next;          /*２番目を新しい先頭に*/
+    task_tab[id].next = NULLTASKID;  /*取り出したTCBを切り離す*/
+  }
+  return id;
 }
 
 /***************************************************************
