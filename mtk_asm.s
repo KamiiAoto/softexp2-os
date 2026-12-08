@@ -169,9 +169,7 @@ hard_clock:
 	jsr 	sched
 	jsr 	swtch
 	movem.l (%sp)+, %d0-%d1/%a0-%a1
-	rts				| [TEMP: C9 テスト] 切り替えた側はここで戻る
 hard_clock_skip:
-	addq.l	#1, hc_skip_count	| [TEMP: C9 テスト] 受け流した回数を数える
 	rts
 
 ***************************************************************
@@ -199,13 +197,3 @@ init_timer:
 | skipmt:
 |	| TODO
 |	rts
-
-
-***************************************************************
-** [TEMP: C9 テスト] 受け流した回数（main へマージする前に revert する）
-***************************************************************
-.global hc_skip_count
-.section .bss
-.even
-hc_skip_count:
-	.ds.l	1		| hard_clock が受け流した回数 (crt0 が 0 にする)
