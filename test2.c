@@ -46,71 +46,6 @@ void task2(void)
     }
 }
 
-/***************************************************************
- * [C7 一時テスト] main へマージする前に revert する
- *   hard_clock を main から 1 回だけ直接呼び，addq → sched の結果を見る．
- *   init_timer は呼ばない．hard_clock にはまだ swtch がない前提．
- *   期待: (a) "a: next=2 ready=3 1"   (b) "b: next=1 ready=(empty)"
- ***************************************************************/
-#define C7_TEST 1
-
-#if C7_TEST
-/* キューを先頭からたどって表示する（輪になっていても 8 個で打ち切る） */
-static void print_queue(TASK_ID_TYPE q)
-{
-    int n = 0;
-
-    if (q == NULLTASKID) {
-        printf("(empty)");
-    }
-    while (q != NULLTASKID && n < 8) {
-        printf("%d ", q);
-        q = task_tab[q].next;
-        n++;
-    }
-    if (n == 8) {
-        printf("...(loop?)");
-    }
-}
-
-/* ready と next を空に戻す */
-static void reset_queue(void)
-{
-    int i;
-
-    for (i = 0; i <= NUMTASK; i++) {
-        task_tab[i].next = NULLTASKID;
-    }
-    ready = NULLTASKID;
-    next_task = NULLTASKID;
-}
-
-int main(void)
-{
-    while (1) {
-        /* (a) ready = 2, 3 / curr_task = 1 */
-        reset_queue();
-        addq(&ready, 2);
-        addq(&ready, 3);
-        curr_task = 1;
-        hard_clock();
-        printf("a: next=%d ready=", next_task);
-        print_queue(ready);
-        printf("\n");
-
-        /* (b) ready = 空 / curr_task = 1 */
-        reset_queue();
-        curr_task = 1;
-        hard_clock();
-        printf("b: next=%d ready=", next_task);
-        print_queue(ready);
-        printf("\n");
-
-        delay();
-    }
-    return 0;
-}
-#else
 /* メインプログラム */
 int main(void)
 {
@@ -130,4 +65,3 @@ int main(void)
 
     return 0;
 }
-#endif /* C7_TEST */
