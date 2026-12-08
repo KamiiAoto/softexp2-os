@@ -20,7 +20,7 @@ void exit(int status)
 }
 
 /* 出力間隔の調整 */
-static void delay(void)
+static void __attribute__((unused)) delay(void)
 {
     volatile unsigned long i;
 
@@ -28,12 +28,52 @@ static void delay(void)
     }
 }
 
+/***************************************************************
+ * [C8 一時テスト] main へマージする前に revert する
+ *   タイマ (1 秒) で task1 → task2 (→ task3) → task1 … と交代するかを見る．
+ *   LED0 = 走っているタスクの文字 ('A' / 'B' / 'C')
+ *   LED7 = task1 が何巡目か ('0'〜'9' をくり返す．task1 に戻るたびに +1)
+ *   期待: LED0 が約 1 秒ごとに A → B (→ C) → A … と変わり，LED7 が 1, 2, 3 … と進む
+ *
+ *   C8_NTASK      : 2 → 3 に変えると「タスク 3 つでも順番どおり」を見る
+ *   C8_USE_OUTBYTE: ユーザタスクから LED に書けない (バスエラー等) ときだけ 1 にする
+ *                   (C9 の前は表示の途中で切り替わりうる．ノート C8 の note)
+ ***************************************************************/
+#define C8_NTASK       2
+#define C8_USE_OUTBYTE 0
+
+#define LED0 (*(volatile unsigned char *)0x00d00039)
+#define LED7 (*(volatile unsigned char *)0x00d0002f)
+
+/* 最後に走ったタスクの文字 (LED は読めるとは限らないので変数で覚える) */
+static volatile unsigned char last;
+
+static void show(unsigned char c)
+{
+    last = c;
+#if C8_USE_OUTBYTE
+    outbyte(c);
+    delay();
+#else
+    LED0 = c;
+#endif
+}
+
 /* ユーザタスク1 */
 void task1(void)
 {
+#if !C8_USE_OUTBYTE
+    volatile int round = 0;
+#endif
+
     while (1) {
-        outbyte('A');
-        delay();
+#if !C8_USE_OUTBYTE
+        if (last != 'A') {          /* ほかのタスクが走った → 1 巡して戻ってきた */
+            round++;
+            LED7 = '0' + round % 10;
+        }
+#endif
+        show('A');
     }
 }
 
@@ -41,8 +81,15 @@ void task1(void)
 void task2(void)
 {
     while (1) {
-        outbyte('B');
-        delay();
+        show('B');
+    }
+}
+
+/* ユーザタスク3 */
+void task3(void)
+{
+    while (1) {
+        show('C');
     }
 }
 
@@ -59,6 +106,9 @@ int main(void)
     /* ユーザタスクの登録 */
     set_task(task1);
     set_task(task2);
+#if C8_NTASK >= 3
+    set_task(task3);
+#endif
 
     /* マルチタスク処理の開始 */
     begin_sch();
