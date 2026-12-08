@@ -6,6 +6,7 @@
  *   キュー操作は addq/removeq だけを使う（注意事項 3 p.43）．
  *   実行中のタスクはどのキューにも入っていない（注意事項 4 p.43）．
  ***************************************************************/
+#include <stdio.h>     /*show_readyなどのprintf用*/
 #define MTK_C_BODY
 #include "mtk_c.h"
 
