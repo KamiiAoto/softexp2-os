@@ -164,6 +164,7 @@ hard_clock:
 	pea.l 	ready
 	jsr 	addq
 	addq.l 	#8, %sp
+	jsr 	sched
 	movem.l (%sp)+, %d0-%d1/%a0-%a1
 	rts
 
