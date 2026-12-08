@@ -174,9 +174,15 @@ void begin_sch(void)
  *   【処理内容】空のキューのときと，末尾を探すときを分ける．
  *               最後に task_tab[id].next = NULLTASKID．
  ***************************************************************/
+/* [C6 一時スタブ] 受け取った引数を控えるだけ．main へマージする前に revert する */
+TASK_ID_TYPE *dbg_q;
+TASK_ID_TYPE  dbg_id;
+
 void addq(TASK_ID_TYPE *q, TASK_ID_TYPE id)
 {
     /* TODO */
+    dbg_q  = q;
+    dbg_id = id;
 }
 
 /***************************************************************
