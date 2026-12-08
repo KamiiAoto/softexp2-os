@@ -165,6 +165,7 @@ hard_clock:
 	jsr 	addq
 	addq.l 	#8, %sp
 	jsr 	sched
+	jsr 	swtch
 	movem.l (%sp)+, %d0-%d1/%a0-%a1
 	rts
 
