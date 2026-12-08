@@ -159,6 +159,8 @@ swtch:
 **   D2 の段階では RTS だけにしてタイマを確認する (p.42)．
 ***************************************************************
 hard_clock:
+	btst 	#5, 68(%sp) 	| SR (割込まれる直前) の S ビット (bit13 = 上位バイトの bit5)．SR までの距離 = 4 (hard_clock の戻り番地) + 60 (CALL_RP が退避した 15 本) + 4 (CALL_RP の戻り番地) = 68
+	bne 	hard_clock_skip
 	movem.l %d0-%d1/%a0-%a1, -(%sp)
 	move.l 	curr_task, -(%sp)
 	pea.l 	ready
@@ -167,6 +169,7 @@ hard_clock:
 	jsr 	sched
 	jsr 	swtch
 	movem.l (%sp)+, %d0-%d1/%a0-%a1
+hard_clock_skip:
 	rts
 
 ***************************************************************
