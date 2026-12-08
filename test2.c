@@ -46,32 +46,6 @@ void task2(void)
     }
 }
 
-/***************************************************************
- * [C6 一時テスト] main へマージする前に revert する
- *   hard_clock を main から 1 回だけ直接呼び，addq に渡った引数を見る．
- *   init_timer は呼ばない（切替えなしの addq を繰り返すとキューが壊れる）．
- *   期待: "q:OK id=3"
- ***************************************************************/
-#define C6_TEST 1
-
-#if C6_TEST
-extern TASK_ID_TYPE *dbg_q;
-extern TASK_ID_TYPE  dbg_id;
-
-int main(void)
-{
-    curr_task = 3;              /* 0 以外にして取り違えに気づけるようにする */
-    hard_clock();               /* 1 回だけ */
-
-    while (1) {
-        printf("q:%s id=%d  (dbg_q=%08lx, &ready=%08lx)\n",
-               (dbg_q == &ready) ? "OK" : "NG", dbg_id,
-               (unsigned long)dbg_q, (unsigned long)&ready);
-        delay();
-    }
-    return 0;
-}
-#else
 /* メインプログラム */
 int main(void)
 {
@@ -91,4 +65,3 @@ int main(void)
 
     return 0;
 }
-#endif /* C6_TEST */
