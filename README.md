@@ -149,6 +149,8 @@ m68k-term                                                       # C-\ c → xm t
 make test2_d3 && m68k-term     # xm test2_d3.abs
 ```
 
+実機で確かめた結果（出力・表 2.1〜2.3 との照合）は [`docs/テーマ2_動作記録.md`](docs/テーマ2_動作記録.md)。
+
 | make | 段階 | 確かめること | 期待 |
 |---|---|---|---|
 | `test2_d1` | D1 | タイマ OFF で最初のタスクが動く（`init_stack` ⇔ `first_task`） | `task1: n` が出続け、`task2` は出ない |
