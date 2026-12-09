@@ -230,13 +230,10 @@ void sched(void)
  *   【処理内容】(1) semaphore[ch] のキューに curr_task をつなぐ
  *               (2) sched()   (3) swtch()
  ***************************************************************/
-extern void trace_pv(char ev, int sem, TASK_ID_TYPE run);   /* TEMP C11 */
-
 void sleep(int ch)
 {
   addq(&semaphore[ch].task_list, curr_task);
   sched();
-  trace_pv('P', ch, next_task);   /* TEMP C11: 切り替わる直前（次に走るのは next_task） */
   swtch();
 }
 
@@ -265,9 +262,7 @@ void p_body(int id)
     semaphore[id].count--; /* (1)カウント-1 */
     if (semaphore[id].count < 0){ /*(2)0未満（獲得できない）ならsleep*/
         sleep(id);
-    } else {
-        trace_pv('P', id, curr_task);   /* TEMP C11: 眠らなかった P */
-    }
+    } 
 }
 
 /***************************************************************
@@ -281,5 +276,4 @@ void v_body(int id)
     if (semaphore[id].count <= 0){ /*(2)0以下（起こすスペースあり）ならwakeup*/
         wakeup(id);
     } 
-    trace_pv('V', id, curr_task);   /* TEMP C11 */
 }

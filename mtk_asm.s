@@ -186,7 +186,7 @@ init_timer:
 	move.l	#SYSCALL_NUM_RESET_TIMER, %d0
 	trap #0
 	move.l	#SYSCALL_NUM_SET_TIMER, %d0
-	move.l	#65535, %d1		| TEMP C11: 約 6.5 秒（revert で 10000 に戻す）
+	move.l	#10000, %d1
 	move.l	#hard_clock, %d2
 	trap #0
 	movem.l (%sp)+, %d2
