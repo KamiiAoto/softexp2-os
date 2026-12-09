@@ -10,10 +10,15 @@ default:
 	@echo '###################################################'
 	@echo '# make test1  -- build test1.abs                  #'
 	@echo '# make test2  -- build test2.abs                  #'
+	@echo '# make test2_d1 ... test2_d5c -- D1〜D5 の試験     #'
 	@echo '# make test3  -- build test3.abs                  #'
 	@echo '# make clean  -- cleanup current directory        #'
 	@echo '# make depend -- make dependency in .depend       #'
 	@echo '###################################################'
+
+TEST2_STAGES = test2_d1 test2_d2 test2_d3 test2_d4 test2_d5a test2_d5b test2_d5c
+
+.PHONY: test1 test2 test3 $(TEST2_STAGES)
 
 all: test1 test2 test3
 
@@ -23,6 +28,10 @@ test2:
 	$(MAKE) LIB_JIKKEN=$(LIB_JIKKEN) -f Makefile.2
 test3:
 	$(MAKE) LIB_JIKKEN=$(LIB_JIKKEN) -f Makefile.3
+
+# テーマ2 の段階ごとの試験（テキスト p.42 の D1〜D5）。部品は test2 と同じで、test2.c の代わりに test2_dN.c を使う。
+$(TEST2_STAGES):
+	$(MAKE) LIB_JIKKEN=$(LIB_JIKKEN) -f Makefile.2 PROGRAM=$@
 
 include $(LIB_JIKKEN)/make.conf
 

@@ -4,18 +4,19 @@
 ### $Id: Makefile.2,v 1.2 2001/12/19 06:00:09 nom Exp $
 ################################################################
 
-PROGRAM		= test2
+# make test2_d1 などのときは Makefile から PROGRAM=test2_d1 が渡される。
+PROGRAM		?= test2
 
 # mon.o must be first so that ld places mon.o $400.
 
 OBJECTS		= crt0.o mon.o csys68k.o inchrw.o mtk_asm.o \
-			mtk_c.o outchr.o test2.o
+			mtk_c.o outchr.o $(PROGRAM).o
 
 SRCS		= crt0.s mon.s csys68k.c inchrw.s mtk_asm.s \
-			mtk_c.c outchr.s test2.c
+			mtk_c.c outchr.s $(PROGRAM).c
 
 ASMGLIS		= crt0.glis mon.glis csys68k.glis inchrw.glis mtk_asm.glis \
-			mtk_c.glis outchr.glis test2.glis
+			mtk_c.glis outchr.glis $(PROGRAM).glis
 
 include $(LIB_JIKKEN)/make.conf
 
