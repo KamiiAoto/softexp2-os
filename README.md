@@ -52,6 +52,7 @@ m68k-term                                                       # C-\ c → xm t
 ~/mtk/
 ├── mtk_c.h, mtk_c.c, mtk_asm.s, test2.c   テーマ2・3 のカーネル（班で 1 つ）
 ├── test/test2_d1.c 〜 test2_d5c.c          テーマ2 の段階ごとの試験（D1〜D5）
+├── docs/テーマ2_動作記録.md                D1〜D5 の実機の結果（レポート・試問用）
 ├── crt0.s, csys68k.c, inchrw.s, outchr.s  配布のひな形（テーマ3 で直す）
 ├── Makefile, Makefile.1〜3                ビルド設定
 ├── theme1/<名前>/                         テーマ1（個人）
