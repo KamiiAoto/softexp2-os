@@ -13,6 +13,7 @@
 .global swtch
 .global hard_clock
 .global init_timer
+.global skipmt
 
 .extern curr_task
 .extern next_task
@@ -34,6 +35,7 @@
 
 	.equ SYSCALL_NUM_RESET_TIMER, 3   | モニタ (trap #0) のシステムコール番号
 	.equ SYSCALL_NUM_SET_TIMER,   4
+	.equ SYSCALL_NUM_SKIPMT, 5
 
 .section .text
 .even
@@ -194,6 +196,7 @@ init_timer:
 ** skipmt : 自分の持ち時間を切り上げる（オプション 2.5.6 p.43）
 **   init_timer と同じ形で trap #0 のシステムコール 5 番を実行する．
 ***************************************************************
-| skipmt:
-|	| TODO
-|	rts
+skipmt:
+	move.l	#SYSCALL_NUM_SKIPMT, %d0
+	trap #0
+	rts
