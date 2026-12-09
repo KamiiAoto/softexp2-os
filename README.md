@@ -24,6 +24,28 @@ m68k-term                                                       # C-\ c → xm t
 - `make` は実験室の PC でしか動かない。
 - テキストのページ番号は `C-jikken_SW2_3_20241210.pdf` の印刷ページ。
 
+### make の使い方
+
+`~/mtk` で実行する。できた `<名前>.abs` を `m68k-term` で `xm <名前>.abs` して動かす。
+
+| コマンド | ソース | できるもの | 中身 |
+|---|---|---|---|
+| `make test2` | `test2.c` | `test2.abs` | テーマ2 の基本の試験（タスク 2 つが交互に文字を出す） |
+| `make test2_d1` | `test2_d1.c` | `test2_d1.abs` | D1: タイマ OFF で最初のタスクが動く |
+| `make test2_d2` | `test2_d2.c` | `test2_d2.abs` | D2: タイマ ON でも最初のタスクが動き続ける |
+| `make test2_d3` | `test2_d3.c` | `test2_d3.abs` | D3: タイマで 2 巡目以降も切り替わる |
+| `make test2_d4` | `test2_d4.c` | `test2_d4.abs` | D4: セマフォ表示タスクを動かしながら P/V |
+| `make test2_d5a` | `test2_d5a.c` | `test2_d5a.abs` | D5: 図 2.9 バイナリセマフォ主導（表 2.1） |
+| `make test2_d5b` | `test2_d5b.c` | `test2_d5b.abs` | D5: 図 2.10 カウンティングセマフォ主導（表 2.2） |
+| `make test2_d5c` | `test2_d5c.c` | `test2_d5c.abs` | D5: 図 2.11 タスクの同期（表 2.3） |
+| `make test3` | `test3.c`（未作成） | `test3.abs` | テーマ3 |
+| `make test1` | `test1.c` | `test1.abs` | テーマ1。一番上には `test1.c` がないので、`theme1/<名前>/` の中で実行する |
+| `make clean` | | | 生成物（`.o`・`.abs`・`.hex` など）を消す |
+
+- `test2` と `test2_d*` は同じ部品（`crt0.s`・`csys68k.c`・`inchrw.s`・`outchr.s`・`mtk_asm.s`・`mtk_c.c`）を使い、最後の 1 つ（`test2.c` か `test2_dN.c`）だけが違う。
+- 各試験で何を見ればよいか（期待する出力）は、[段階ごとの試験](#テーマ2段階ごとの試験d1d5) と各ファイルの先頭のコメント。
+- 試験を増やすときは、`test2_xxx.c` を作り、`Makefile` の `TEST2_STAGES` に名前を足す。
+
 ## フォルダ構成
 
 ```
