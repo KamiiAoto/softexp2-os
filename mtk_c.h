@@ -1,7 +1,7 @@
 /***************************************************************
  * mtk_c.h : カーネルの定数・型・大域変数・関数宣言
  *           (テキスト 2.5.2 節 p.32-35, 図 2.7 p.34)
- *   担当: データ構造（          ）
+ *   担当: データ構造（松岡）
  *
  *   mtk_c.c と test2.c の両方から #include する．
  *   大域変数は mtk_c.c でだけ実体を置き，ほかのファイルでは extern にする
@@ -27,19 +27,18 @@
  ***************/
 #define NULLTASKID   0          /* キューの終端．タスク ID には使わない */
 #define NUMTASK      5          /* 最大タスク数 (p.35: 5 くらいで十分) */
-#define NUMSEMAPHORE 5          /* TODO: 2.5.7 のテストが入る数に決める */
+#define NUMSEMAPHORE 5          /* セマフォの数．2.5.7 の試験は 0〜3 番を使う (図 2.9 は N = 3 で 1〜3) */
 #define STKSIZE      1024       /* スタック 1 本の大きさ (p.35: 1K バイトほど) */
 
-/* TCB の使用状態 (status) の記号定数 (p.35)．TODO: 班で決める */
+/* TCB の使用状態 (status) の記号定数 (p.35) */
 #define UNDEFINED    0          /* 未使用 */
-/* #define USED      1 */
-/* #define FINISHED  2 */
+#define USED         1          /* 登録済み (set_task で設定) */
 
 /***************
  * 型 (p.33-35)
  ***************/
 typedef int TASK_ID_TYPE;
-typedef int SEMAPHORE_ID_TYPE;           /*追加*/
+typedef int SEMAPHORE_ID_TYPE;  /* セマフォ ID (show_sem の引数) */
 
 /* TCB (Task Control Block)．添字 = タスク ID (0 番は使わない) */
 typedef struct {
@@ -89,7 +88,7 @@ void wakeup(int ch);
 void p_body(int id);
 void v_body(int id);
 
-/*デバック表示(D3:readyキュー, D4:セマフォのキュー)　←追加*/
+/* デバッグ表示 (4日目txt: D3 で ready キュー，D4 でセマフォのキューを確認)．担当: 松岡 */
 void show_ready(void);
 void show_sem(SEMAPHORE_ID_TYPE sem_id);
 void show_all_queues(void);
