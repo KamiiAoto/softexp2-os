@@ -283,7 +283,7 @@ void v_body(int id)
 **************************************************************/
 static void print_queue(TASK_ID_TYPE t)
 {
-  int = 0;                       /*たどった個数*/
+  int n = 0;                       /*たどった個数*/
   
   printf("[");
   while (t != NULLTASKID) {
