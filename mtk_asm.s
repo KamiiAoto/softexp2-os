@@ -169,6 +169,11 @@ hard_clock:
 	jsr 	addq
 	addq.l 	#8, %sp
 	jsr 	sched
+	move.l	next_task, -(%sp)	| TEMP C13: trace_pv('S', 0, next_task)
+	clr.l	-(%sp)
+	move.l	#'S', -(%sp)
+	jsr	trace_pv
+	lea	12(%sp), %sp		| TEMP C13 ここまで
 	jsr 	swtch
 	movem.l (%sp)+, %d0-%d1/%a0-%a1
 hard_clock_skip:
@@ -186,7 +191,7 @@ init_timer:
 	move.l	#SYSCALL_NUM_RESET_TIMER, %d0
 	trap #0
 	move.l	#SYSCALL_NUM_SET_TIMER, %d0
-	move.l	#10000, %d1
+	move.l	#65535, %d1		| TEMP C13: 約 6.5 秒（revert で 10000 に戻す）
 	move.l	#hard_clock, %d2
 	trap #0
 	movem.l (%sp)+, %d2
