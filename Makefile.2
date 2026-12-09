@@ -7,6 +7,10 @@
 # make test2_d1 などのときは Makefile から PROGRAM=test2_d1 が渡される。
 PROGRAM		?= test2
 
+# 段階ごとの試験 test2_dN.c は test/ に置いてある。.c は一番上になければ test/ から探す。
+# 生成物（.o・.abs など）は一番上にできる。#include "mtk_c.h" は -I. で一番上を見る。
+vpath %.c test
+
 # mon.o must be first so that ld places mon.o $400.
 
 OBJECTS		= crt0.o mon.o csys68k.o inchrw.o mtk_asm.o \

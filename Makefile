@@ -29,7 +29,7 @@ test2:
 test3:
 	$(MAKE) LIB_JIKKEN=$(LIB_JIKKEN) -f Makefile.3
 
-# テーマ2 の段階ごとの試験（テキスト p.42 の D1〜D5）。部品は test2 と同じで、test2.c の代わりに test2_dN.c を使う。
+# テーマ2 の段階ごとの試験（テキスト p.42 の D1〜D5）。部品は test2 と同じで、test2.c の代わりに test/test2_dN.c を使う。
 $(TEST2_STAGES):
 	$(MAKE) LIB_JIKKEN=$(LIB_JIKKEN) -f Makefile.2 PROGRAM=$@
 
