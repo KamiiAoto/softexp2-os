@@ -283,6 +283,8 @@ void v_body(int id)
 **************************************************************/
 static void print_queue(TASK_ID_TYPE t)
 {
+  int = 0;                       /*たどった個数*/
+  
   printf("[");
   while (t != NULLTASKID) {
     if (n >= NUMTASK) {          /*多すぎる→ループしている*/
@@ -291,6 +293,34 @@ static void print_queue(TASK_ID_TYPE t)
     }
     printf(" %d", t);
     t = task_tab[t].next;
+    n++;
   }
   printf(" ]");
+}
+
+
+/*例: curr=1 ready=[ 2 3 ]*/
+void show_ready(void)
+{
+  printf("curr=%d ready=", curr_task);
+  print_queue(ready);
+  printf("\n");
+}
+
+/* 例: sem[1] count=-1 queue=[ 2 ] */
+void show_sem(SEMAPHORE_ID_TYPE sem_id)
+{
+  printf("sem[%d] count=%d queue=", sem_id, semaphore[sem_id].count);
+  print_queue(semaphore[sem_id].task_list);
+  printf("\n");
+}
+
+/*ready と全セマフォをまとめて表示*/
+void show_all_queues(void)
+{
+  int i;
+
+  show_ready();
+  for (i = 0; i < NUMSEMAPHORE; i++)
+    show_sem(i);
 }
