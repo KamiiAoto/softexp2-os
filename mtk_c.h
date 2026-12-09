@@ -105,6 +105,6 @@ extern void V(int id);
 extern void swtch(void);
 extern void hard_clock(void);
 extern void init_timer(void);
-/* extern void skipmt(void); */ /* オプション 2.5.6 */
+extern void skipmt(void);       /* オプション 2.5.6 */
 
 #endif /* MTK_C_H */
