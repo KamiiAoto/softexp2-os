@@ -277,3 +277,20 @@ void v_body(int id)
         wakeup(id);
     } 
 }
+
+/***************************************************************
+*キュー表示関数（D3:readyキュー、D4:セマフォのキューの確認用）
+**************************************************************/
+static void print_queue(TASK_ID_TYPE t)
+{
+  printf("[");
+  while (t != NULLTASKID) {
+    if (n >= NUMTASK) {          /*多すぎる→ループしている*/
+      printf (" !LOOP");
+      break;
+    }
+    printf(" %d", t);
+    t = task_tab[t].next;
+  }
+  printf(" ]");
+}
