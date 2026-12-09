@@ -31,37 +31,18 @@ static void delay(void)
 /* ユーザタスク1 */
 void task1(void)
 {
-    P(1);
     while (1) {
         outbyte('A');
         delay();
-        V(2);
-        P(1);
     }
 }
 
 /* ユーザタスク2 */
 void task2(void)
 {
-    P(2);
     while (1) {
         outbyte('B');
         delay();
-        V(3);
-        P(2);
-    }
-}
-
-/* ユーザタスク3 */
-void task3(void)
-{
-    V(1);
-    P(3);
-    while (1) {
-        outbyte('C');
-        delay();
-        V(1);
-        P(3);
     }
 }
 
@@ -73,14 +54,11 @@ int main(void)
 
     /* セマフォの初期値 */
     semaphore[0].count = 1;
-    semaphore[1].count = 0;
-    semaphore[2].count = 0;
-    semaphore[3].count = 0;
+    semaphore[1].count = 1;
 
     /* ユーザタスクの登録 */
     set_task(task1);
     set_task(task2);
-    set_task(task3);
 
     /* マルチタスク処理の開始 */
     begin_sch();
