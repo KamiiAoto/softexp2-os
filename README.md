@@ -145,7 +145,8 @@ mv ~/mtk ~/mtk.theme1
 
 | コマンド | ソース | 中身 |
 |---|---|---|
-| `make test3` | `test3.c`（これから作る） | テーマ3 共同開発部の試験 |
+| `make test3` | `test3.c` | テーマ3 共同開発部の結合試験（第3章の例 1・2。2 ポート対応ができてから） |
+| `make test3_i1` | `test/test3_i1.c` | I1：2 ポート目に出入りできるか（モニタを直接呼ぶので、今の main でも試せる） |
 | `make test2` | `test2.c` | テーマ2 の基本の試験（タスク 2 つが交互に文字を出す） |
 | `make test2_d1`〜`test2_d5c` | `test/test2_dN.c` | テーマ2 の段階ごとの試験（[D1〜D5](#段階ごとの試験d1d5)） |
 | `make test1` | `test1.c` | テーマ1。`theme1/<名前>/` の中で実行する |
@@ -162,7 +163,8 @@ mv ~/mtk ~/mtk.theme1
 ├── mtk_c.h, mtk_c.c, mtk_asm.s           カーネル（班で 1 つ。テーマ2 で作った）
 ├── crt0.s, csys68k.c, inchrw.s, outchr.s  C ライブラリとの接続（テーマ3 で直す）
 ├── test2.c, test/test2_d1.c 〜 d5c.c      テーマ2 の試験
-├── test3.c, user_<名前>.c                 テーマ3 の試験・個人のアプリ（これから）
+├── test3.c, test/test3_i1.c               テーマ3 の試験
+├── user_<名前>.c                          個人のアプリ（12/18 から）
 ├── docs/テーマ2_動作記録.md                テーマ2 の実機の結果（レポート・試問用）
 ├── docs/テーマ3_インタフェース.md          テーマ3 の担当のあいだで決めたこと（I1〜I12 の詳細）
 ├── Makefile, Makefile.1〜3                ビルド設定
