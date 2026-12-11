@@ -147,6 +147,7 @@ mv ~/mtk ~/mtk.theme1
 |---|---|---|
 | `make test3` | `test3.c` | テーマ3 共同開発部の結合試験（第3章の例 1・2。2 ポート対応ができてから） |
 | `make test3_i1` | `test/test3_i1.c` | I1：2 ポート目に出入りできるか（モニタを直接呼ぶので、今の main でも試せる） |
+| `make test3_ch` | `test/test3_ch.c` | モニタの ch の番号と実機のポートの対応を調べる（ch = 0〜3 で送受信） |
 | `make test2` | `test2.c` | テーマ2 の基本の試験（タスク 2 つが交互に文字を出す） |
 | `make test2_d1`〜`test2_d5c` | `test/test2_dN.c` | テーマ2 の段階ごとの試験（[D1〜D5](#段階ごとの試験d1d5)） |
 | `make test1` | `test1.c` | テーマ1。`theme1/<名前>/` の中で実行する |

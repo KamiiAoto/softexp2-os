@@ -13,12 +13,13 @@ default:
 	@echo '# make test2_d1 ... test2_d5c -- D1〜D5 の試験     #'
 	@echo '# make test3  -- build test3.abs                  #'
 	@echo '# make test3_i1 -- I1 2 ポート目の確認             #'
+	@echo '# make test3_ch -- モニタの ch とポートの対応        #'
 	@echo '# make clean  -- cleanup current directory        #'
 	@echo '# make depend -- make dependency in .depend       #'
 	@echo '###################################################'
 
 TEST2_STAGES = test2_d1 test2_d2 test2_d3 test2_d4 test2_d5a test2_d5b test2_d5c
-TEST3_STAGES = test3_i1
+TEST3_STAGES = test3_i1 test3_ch
 
 .PHONY: test1 test2 test3 $(TEST2_STAGES) $(TEST3_STAGES)
 
