@@ -14,12 +14,27 @@
  *       ポート 1 にその文字がエコーされ，
  *       ポート 0 に "port1 key: 'x' (0x78)" が出る       … 入力 OK
  *     ポート 0 の端末でキーを押すと，ポート 1 に "[0:x]" が出る．
+ *
+ *   切り分け用 (12/11 の実機で，ポート 1 の出力が遅れて出て，入力が来なかったため):
+ *     起動時にポート 0 へ IMR (割込みマスクレジスタ) を表示する．
+ *       bit 12 (UART2) が 1 なら，UART2 の割込みがマスクされている．
+ *     ポート 1 へ送るたびに，モニタが受け取った文字数と，PUTSTRING を
+ *       呼んだ回数をポート 0 へ表示する (受け取らなければ "stuck")．
+ *     ポート 0 の端末で u を押すと，IMR の bit 12 を 0 にしてから，
+ *       もう一度 hello を送る．
  *   make test3_i1
  ***************************************************************/
 #include <stdio.h>
 
 #define SYSCALL_GETSTRING 1
 #define SYSCALL_PUTSTRING 2
+
+/* 割込みマスクレジスタ (ソフトウェア実験Ⅰの os_defs.s と同じ番地)．
+ * ビットが 1 の割込みはマスクされる．bit 2 = UART1，bit 12 = UART2 (テキスト p.50)． */
+#define IMR        (*(volatile unsigned long *)0x00fff304)
+#define IMR_UART2  (1UL << 12)
+
+#define PUT_GIVE_UP 1000000L   /* これだけ呼んでも受け取られなければあきらめる */
 
 /* プログラム終了処理 */
 void exit(int status)
@@ -45,19 +60,33 @@ static int syscall_io(int no, int ch, char *p, int size)
     return d0;
 }
 
-/* ポート ch へ文字列を全部出す (送信キューが空くまでリトライ) */
+/* ポート ch へ文字列を全部出す (送信キューが空くまでリトライ)．
+ * モニタが受け取った文字数と，PUTSTRING を呼んだ回数をポート 0 に表示する． */
 static void put_port(int ch, char *s)
 {
-    int n = 0;
+    int  n = 0, sent = 0;
+    long tries = 0;
 
     while (s[n] != '\0') {
         n++;
     }
-    while (n > 0) {
-        int done = syscall_io(SYSCALL_PUTSTRING, ch, s, n);
-        s += done;
-        n -= done;
+    while (sent < n && tries < PUT_GIVE_UP) {
+        sent += syscall_io(SYSCALL_PUTSTRING, ch, s + sent, n - sent);
+        tries++;
     }
+    if (sent < n) {
+        printf("  put to port %d: stuck (%d of %d chars)\n", ch, sent, n);
+    } else {
+        printf("  put to port %d: queued %d chars, %ld calls\n", ch, sent, tries);
+    }
+}
+
+static void show_imr(void)
+{
+    unsigned long imr = IMR;
+
+    printf("  IMR = 0x%08lx, UART2 (bit 12) = %s\n",
+           imr, (imr & IMR_UART2) ? "1 (masked)" : "0 (enabled)");
 }
 
 /* ポート ch から 1 文字．なければ -1 */
@@ -77,6 +106,7 @@ int main(void)
     int c;
 
     printf("I1: port 0 (printf). type keys on the port 1 terminal.\n");
+    show_imr();
     put_port(1, "\r\nI1: hello from port 1\r\n");
 
     while (1) {
@@ -90,7 +120,12 @@ int main(void)
         }
 
         c = get_port(0);
-        if (c >= 0) {
+        if (c == 'u') {             /* UART2 の割込みのマスクを外して，送り直す */
+            IMR &= ~IMR_UART2;
+            printf("u: unmask UART2\n");
+            show_imr();
+            put_port(1, "\r\nI1: hello again from port 1\r\n");
+        } else if (c >= 0) {
             msg[3] = (c >= 0x20 && c < 0x7f) ? (char)c : '?';
             put_port(1, msg);
         }
