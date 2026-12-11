@@ -22,6 +22,10 @@
  *       呼んだ回数をポート 0 へ表示する (受け取らなければ "stuck")．
  *     ポート 0 の端末で u を押すと，IMR の bit 12 を 0 にしてから，
  *       もう一度 hello を送る．
+ *     起動時に UART1・UART2 の USTCNT (状態と設定) と UBAUD (通信速度) を表示する．
+ *       SW1 テキスト付録 C: UBAUD 0x0038 = 230400 bps，0x0126 = 38400 bps．
+ *     ポート 0 の端末で d を押すと，モニタを通さずに UTX2 へ直接 '!' を書く．
+ *       USB1 に '!' が出れば，COM2 の配線と通信速度は合っている．
  *   make test3_i1
  ***************************************************************/
 #include <stdio.h>
@@ -33,6 +37,15 @@
  * ビットが 1 の割込みはマスクされる．bit 2 = UART1，bit 12 = UART2 (テキスト p.50)． */
 #define IMR        (*(volatile unsigned long *)0x00fff304)
 #define IMR_UART2  (1UL << 12)
+
+/* UART のレジスタ (SW1 テキスト付録 B.3.3・C.2.3.2)．UART2 は UART1 の 0x10 後ろ． */
+#define USTCNT1    (*(volatile unsigned short *)0x00fff900)
+#define UBAUD1     (*(volatile unsigned short *)0x00fff902)
+#define USTCNT2    (*(volatile unsigned short *)0x00fff910)
+#define UBAUD2     (*(volatile unsigned short *)0x00fff912)
+#define UTX2       (*(volatile unsigned short *)0x00fff916)
+#define UTX_EMPTY  0x8000      /* UTX の bit 15: 送信 FIFO が空 */
+#define UTX_NOCTS  0x0800      /* UTX の bit 11: CTS を無視して送る */
 
 #define PUT_GIVE_UP 1000000L   /* これだけ呼んでも受け取られなければあきらめる */
 
@@ -89,6 +102,21 @@ static void show_imr(void)
            imr, (imr & IMR_UART2) ? "1 (masked)" : "0 (enabled)");
 }
 
+/* UTX・URX は読むと中身が変わるので読まない．USTCNT・UBAUD だけ表示する． */
+static void show_uart(void)
+{
+    printf("  UART1: USTCNT1 = 0x%04x, UBAUD1 = 0x%04x\n", USTCNT1, UBAUD1);
+    printf("  UART2: USTCNT2 = 0x%04x, UBAUD2 = 0x%04x\n", USTCNT2, UBAUD2);
+}
+
+/* モニタを通さずに UTX2 へ 1 文字書く (送信 FIFO が空くまで待つ) */
+static void put_utx2_direct(char c)
+{
+    while ((UTX2 & UTX_EMPTY) == 0) {
+    }
+    UTX2 = UTX_NOCTS | (unsigned char)c;
+}
+
 /* ポート ch から 1 文字．なければ -1 */
 static int get_port(int ch)
 {
@@ -107,6 +135,7 @@ int main(void)
 
     printf("I1: port 0 (printf). type keys on the port 1 terminal.\n");
     show_imr();
+    show_uart();
     put_port(1, "\r\nI1: hello from port 1\r\n");
 
     while (1) {
@@ -125,6 +154,9 @@ int main(void)
             printf("u: unmask UART2\n");
             show_imr();
             put_port(1, "\r\nI1: hello again from port 1\r\n");
+        } else if (c == 'd') {      /* UTX2 へ直接書く */
+            put_utx2_direct('!');
+            printf("d: wrote '!' to UTX2 directly\n");
         } else if (c >= 0) {
             msg[3] = (c >= 0x20 && c < 0x7f) ? (char)c : '?';
             put_port(1, msg);
