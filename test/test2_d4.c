@@ -15,7 +15,7 @@
 #include <stdio.h>
 #include "mtk_c.h"
 
-extern void outbyte(unsigned char c);
+extern void outbyte(int ch, unsigned char c);  /* I2 案 A：ポートが先 */
 
 /* プログラム終了処理 */
 void exit(int status)

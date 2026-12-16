@@ -21,6 +21,7 @@
 #include "mtk_c.h"
 
 extern int write(int fd, char *buf, int nbytes);
+extern int init_com_streams(void);   /* csys68k.c：com0in〜com1out を fdopen(3/4) で作る */
 
 #define FD_PORT0 1      /* write: fd 1, 2, 3 → ポート 0 (テキスト 3.1.3) */
 #define FD_PORT1 4      /* write: fd 4 → ポート 1 */
@@ -64,6 +65,7 @@ void task_d(void) { repeat_char(FD_PORT1, 'D'); }
 
 int main(void)
 {
+    init_com_streams();     /* stdio のストリームを使う前に (例 3 以降で fprintf(com1out, …) を使う) */
     init_kernel();
     set_task(task_a);
     set_task(task_b);

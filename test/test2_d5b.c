@@ -12,7 +12,7 @@
 #include <stdio.h>
 #include "mtk_c.h"
 
-extern void outbyte(unsigned char c);
+extern void outbyte(int ch, unsigned char c);  /* I2 案 A：ポートが先 */
 
 /* プログラム終了処理 */
 void exit(int status)
@@ -40,7 +40,7 @@ void task1(void)
             skipmt();
             f = 1;
         }
-        outbyte('A');
+        outbyte(0, 'A');
         show_sem(0);
         delay();
         V(0);
@@ -51,7 +51,7 @@ void task2(void)
 {
     while (1) {
         P(0);
-        outbyte('B');
+        outbyte(0, 'B');
         delay();
         V(0);
     }
@@ -61,7 +61,7 @@ void task3(void)
 {
     while (1) {
         P(0);
-        outbyte('C');
+        outbyte(0, 'C');
         delay();
         V(0);
     }
