@@ -72,5 +72,6 @@ int main(void)
     set_task(task_c);
     set_task(task_d);
     begin_sch();
+
     return 0;
 }
