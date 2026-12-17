@@ -16,6 +16,8 @@
 #ifndef MTK_C_H
 #define MTK_C_H
 
+#include <stdio.h>
+
 #ifdef MTK_C_BODY
 #define EXTERN                  /* mtk_c.c: 実体を置く */
 #else
@@ -27,8 +29,20 @@
  ***************/
 #define NULLTASKID   0          /* キューの終端．タスク ID には使わない */
 #define NUMTASK      5          /* 最大タスク数 (p.35: 5 くらいで十分) */
-#define NUMSEMAPHORE 5          /* セマフォの数．2.5.7 の試験は 0〜3 番を使う (図 2.9 は N = 3 で 1〜3) */
-#define STKSIZE      1024       /* スタック 1 本の大きさ (p.35: 1K バイトほど) */
+#define NUMSEMAPHORE 8          /* セマフォの数．下の割り振り表の行数*/
+#define STKSIZE      4096       /* NUMTASK × 2 × STKSIZE = 5 × 2 × 4096 */
+
+
+/*セマフォ番号の割り振り表*/
+#define SEM_COM0_OUT 0
+#define SEM_COM1_OUT 1
+#define SEM_USER1_0  2
+#define SEM_USER1_1  3
+#define SEM_USER2_0  4
+#define SEM_USER2_1  5
+#define SEM_USER3_0  6
+#define SEM_USER3_1  7
+
 
 /* TCB の使用状態 (status) の記号定数 (p.35) */
 #define UNDEFINED    0          /* 未使用 */
@@ -73,6 +87,12 @@ EXTERN SEMAPHORE_TYPE semaphore[NUMSEMAPHORE];
 EXTERN TCB_TYPE       task_tab[NUMTASK + 1];
 EXTERN STACK_TYPE     stacks[NUMTASK];
 
+
+/*デバック表示用*/
+EXTERN FILE *dbg_out;                           /* show_xxx() の出力先 (0 なら stdout) */
+EXTERN volatile unsigned int q_change;          /* addq/removeq のたびに +1 */
+
+
 /***************
  * mtk_c.c の関数 (2.5.2 節)
  ***************/
@@ -88,11 +108,28 @@ void wakeup(int ch);
 void p_body(int id);
 void v_body(int id);
 
-/* デバッグ表示 (4日目txt: D3 で ready キュー，D4 でセマフォのキューを確認)．担当: 松岡 */
+
+/*セマフォの初期 count を割り振り表のとおりに入れる main() で init_kernel() の後，begin_sch() の前に呼ぶ．*/
+void init_sem_count(void);
+
+
+/* デバッグ表示 (4日目txt: D3 で ready キュー，D4 でセマフォのキューを確認)
+ *      fshow_xxx(fp) は出力先 fp を選べる (fp = 0 なら dbg_out)．
+ *      show_xxx() はテーマ2 と同じ呼び方で，dbg_out に出す．
+ *      set_dbg_out(com1out) とすればポート1 をデバッグ表示専用にできる．
+ *      ユーザタスクか begin_sch() 前の main() からだけ呼ぶ*/
+void set_dbg_out(FILE *fp);
+void fshow_ready(FILE *fp);
+void fshow_sem(FILE *fp, SEMAPHORE_ID_TYPE sem_id);
+void fshow_all_queues(FILE *fp);
 void show_ready(void);
 void show_sem(SEMAPHORE_ID_TYPE sem_id);
 void show_all_queues(void);
 
+
+/*スタック使用量の確認*/
+void fill_stacks(void);                 /*init_kernel() の後，set_task() の前に呼ぶ*/
+void fshow_stack_usage(FILE *fp);       /*タスクを一通り動かした後に呼ぶ*/
 
 /***************
  * mtk_asm.s のルーチン (2.5.3 節)
