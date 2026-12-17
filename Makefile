@@ -16,13 +16,14 @@ default:
 	@echo '# make test3_ch -- モニタの ch とポートの対応        #'
 	@echo '# make test3_fd -- fd とポートの対応（統合版の確認）  #'
 	@echo '# make test3_ex3 -- 例 3（ポート 1 への出力の排他）  #'
+	@echo '# make test3_dbg -- #3 の表示関数・スタック使用量    #'
 	@echo '# make user_<名前> -- 個人のアプリ user_<名前>.c      #'
 	@echo '# make clean  -- cleanup current directory        #'
 	@echo '# make depend -- make dependency in .depend       #'
 	@echo '###################################################'
 
 TEST2_STAGES = test2_d1 test2_d2 test2_d3 test2_d4 test2_d5a test2_d5b test2_d5c
-TEST3_STAGES = test3_i1 test3_ch test3_fd test3_ex3
+TEST3_STAGES = test3_i1 test3_ch test3_fd test3_ex3 test3_dbg
 
 # 個人開発部のアプリ。一番上の user_<名前>.c ごとに make user_<名前> ができる。
 USER_APPS = $(basename $(wildcard user_*.c))

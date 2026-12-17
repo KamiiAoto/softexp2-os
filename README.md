@@ -168,6 +168,7 @@ mv ~/mtk ~/mtk.theme1
 | `make test3_ch` | `test/test3_ch.c` | モニタの ch の番号と実機のポートの対応を調べる（ch = 0〜3 で送受信） |
 | `make test3_fd` | `test/test3_fd.c` | fd とポートの対応（`write`/`read`/`fcntl`/`fprintf(com1out)`）。12/16 実機確認済み |
 | `make test3_ex3` | `test3_ex3.c` | 第3章の例 3：ポート 1 への出力をセマフォで排他する（#5） |
+| `make test3_dbg` | `test/test3_dbg.c` | #3 の追加分：`init_sem_count`・表示関数の出力先（ポート 1）・キューの整合チェック・スタック使用量 |
 | `make user_<名前>` | `user_<名前>.c` | 個人開発部のアプリ（[アプリの作り方](#個人開発部アプリの作り方)） |
 | `make test2` | `test2.c` | テーマ2 の基本の試験（タスク 2 つが交互に文字を出す） |
 | `make test2_d1`〜`test2_d5c` | `test/test2_dN.c` | テーマ2 の段階ごとの試験（[D1〜D5](#段階ごとの試験d1d5)） |
