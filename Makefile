@@ -15,12 +15,13 @@ default:
 	@echo '# make test3_i1 -- I1 2 ポート目の確認             #'
 	@echo '# make test3_ch -- モニタの ch とポートの対応        #'
 	@echo '# make test3_fd -- fd とポートの対応（統合版の確認）  #'
+	@echo '# make test3_ex3 -- 例 3（ポート 1 への出力の排他）  #'
 	@echo '# make clean  -- cleanup current directory        #'
 	@echo '# make depend -- make dependency in .depend       #'
 	@echo '###################################################'
 
 TEST2_STAGES = test2_d1 test2_d2 test2_d3 test2_d4 test2_d5a test2_d5b test2_d5c
-TEST3_STAGES = test3_i1 test3_ch test3_fd
+TEST3_STAGES = test3_i1 test3_ch test3_fd test3_ex3
 
 .PHONY: test1 test2 test3 $(TEST2_STAGES) $(TEST3_STAGES)
 
@@ -37,7 +38,7 @@ test3:
 $(TEST2_STAGES):
 	$(MAKE) LIB_JIKKEN=$(LIB_JIKKEN) -f Makefile.2 PROGRAM=$@
 
-# テーマ3 の試験。部品は test3 と同じで、test3.c の代わりに test/test3_xxx.c を使う。
+# テーマ3 の試験。部品は test3 と同じで、test3.c の代わりに test3_xxx.c を使う（一番上になければ test/ から探す）。
 $(TEST3_STAGES):
 	$(MAKE) LIB_JIKKEN=$(LIB_JIKKEN) -f Makefile.3 PROGRAM=$@
 
