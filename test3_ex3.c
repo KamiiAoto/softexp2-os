@@ -32,9 +32,14 @@ extern FILE *com1out;
 
 /* I9確定後にセマフォ番号を設定する */
 #define SEM_PORT1_OUT 0
-#define SEM_RX_READY  1
+#define SEM_RX_ITEMS  1   /* バッファ内の文字数（旧 SEM_RX_READY） */
+#define SEM_RX_SPACE  2   /* バッファの空き数 */
 
-static volatile char shared_ch = 0;
+/* リングバッファじゃないと動かん */ 
+#define BUF_SIZE 16
+static volatile char rx_buf[BUF_SIZE];
+static volatile int  rx_head = 0;
+static volatile int  rx_tail = 0;
 
 void exit(int status)
 {
@@ -50,43 +55,34 @@ void rx_task(void)
     for (;;) {
         ch = fgetc(com0in);
         if (ch != EOF) {
-            shared_ch = (char)ch;
-            V(SEM_RX_READY);
+            P(SEM_RX_SPACE);
+
+            rx_buf[rx_head] = (char)ch;
+            rx_head = (rx_head + 1) % BUF_SIZE;
+            
+            V(SEM_RX_ITEMS);
         }
     }
 }
 
-/* 受信文字をポート1へ出力するタスク1 */
-void tx_task1(void)
+static void tx_common(int id)
 {
     char c;
-
     for (;;) {
-        P(SEM_RX_READY);
-        c = shared_ch;
+        P(SEM_RX_ITEMS);                    /* 文字が入るまで待つ */
+        P(SEM_PORT1_OUT);                   /* 取り出しと出力をまとめて排他 */
+        c = rx_buf[rx_tail];
+        rx_tail = (rx_tail + 1) % BUF_SIZE;
+        V(SEM_RX_SPACE);                    /* 空きを1増やす */
 
-        P(SEM_PORT1_OUT);
-        fprintf(com1out, "[T1:%c]\r\n", c);
+        fprintf(com1out, "[T%d:%c]\r\n", id, c);
         fflush(com1out);
         V(SEM_PORT1_OUT);
     }
 }
 
-/* 受信文字（大文字/加工表示）をポート1へ出力するタスク2 */
-void tx_task2(void)
-{
-    char c;
-
-    for (;;) {
-        P(SEM_RX_READY);
-        c = shared_ch;
-
-        P(SEM_PORT1_OUT);
-        fprintf(com1out, "[T2:%c]\r\n", c);
-        fflush(com1out);
-        V(SEM_PORT1_OUT);
-    }
-}
+void tx_task1(void) { tx_common(1); }
+void tx_task2(void) { tx_common(2); }
 
 int main(void)
 {
@@ -99,7 +95,8 @@ int main(void)
 
     /* カウンティング/バイナリセマフォの初期値設定 (2.5.7節) */
     semaphore[SEM_PORT1_OUT].count = 1; /* 出力ポート排他用 (空き=1) */
-    semaphore[SEM_RX_READY].count  = 0; /* 受信通知用 (初期0) */
+    semaphore[SEM_RX_ITEMS].count  = 0;
+    semaphore[SEM_RX_SPACE].count  = BUF_SIZE;
 
     set_task(rx_task);
     set_task(tx_task1);
