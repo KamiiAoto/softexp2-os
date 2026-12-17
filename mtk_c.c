@@ -193,6 +193,8 @@ void addq(TASK_ID_TYPE *q, TASK_ID_TYPE id)
   if (id == NULLTASKID)
     return;
 
+  q_change++;                      /*キューが変わったことを表示関数に知らせる*/
+
   task_tab[id].next = NULLTASKID;  /*新しい末尾*/
 
   if (*q == NULLTASKID) {           /*空キューを先頭に*/
@@ -217,6 +219,7 @@ TASK_ID_TYPE removeq(TASK_ID_TYPE *q)
   TASK_ID_TYPE id = *q;
 
   if (id != NULLTASKID) {
+    q_change++;                      /*キューが変わったことを表示関数に知らせる*/
     *q = task_tab[id].next;          /*２番目を新しい先頭に*/
     task_tab[id].next = NULLTASKID;  /*取り出したTCBを切り離す*/
   }
@@ -295,53 +298,252 @@ void v_body(int id)
     } 
 }
 
+
+
 /***************************************************************
- * キュー表示関数 (D3: ready キュー，D4: セマフォのキューの確認用)
- *   担当: 松岡
- *   print_queue(t) : キューの先頭 t から next をたどって "[ 2 3 ]" の形で出す．
- *                    NUMTASK 個を超えたらループしているとみなして止める．
- *   ユーザタスクから呼ぶ (printf を使うので，走行レベル 7 の中では呼ばない)．
+ * init_sem_count() : セマフォの初期 count を割り振り表 (mtk_c.h) のとおりに入れる
+ *   【入力】なし   【戻り値】なし
+ *   main() で init_kernel() の後，begin_sch() の前に呼ぶ．
+ *   表を変えたら mtk_c.h の表とこの配列の両方を直す．
  ***************************************************************/
-static void print_queue(TASK_ID_TYPE t)
-{
-  int n = 0;                       /*たどった個数*/
-  
-  printf("[");
-  while (t != NULLTASKID) {
-    if (n >= NUMTASK) {          /*多すぎる→ループしている*/
-      printf (" !LOOP");
-      break;
-    }
-    printf(" %d", t);
-    t = task_tab[t].next;
-    n++;
-  }
-  printf(" ]");
-}
+static const int sem_init[NUMSEMAPHORE] = {
+  1,  /* 0 SEM_COM0_OUT */
+  1,  /* 1 SEM_COM1_OUT */
+  0,  /* 2 SEM_USER1_0  */
+  0,  /* 3 SEM_USER1_1  */
+  0,  /* 4 SEM_USER2_0  */
+  0,  /* 5 SEM_USER2_1  */
+  0,  /* 6 SEM_USER3_0  */
+  0   /* 7 SEM_USER3_1  */
+};
 
-
-/*例: curr=1 ready=[ 2 3 ]*/
-void show_ready(void)
-{
-  printf("curr=%d ready=", curr_task);
-  print_queue(ready);
-  printf("\n");
-}
-
-/* 例: sem[1] count=-1 queue=[ 2 ] */
-void show_sem(SEMAPHORE_ID_TYPE sem_id)
-{
-  printf("sem[%d] count=%d queue=", sem_id, semaphore[sem_id].count);
-  print_queue(semaphore[sem_id].task_list);
-  printf("\n");
-}
-
-/*ready と全セマフォをまとめて表示*/
-void show_all_queues(void)
+void init_sem_count(void)
 {
   int i;
 
-  show_ready();
   for (i = 0; i < NUMSEMAPHORE; i++)
-    show_sem(i);
+    semaphore[i].count = sem_init[i];
+}
+
+
+
+/***************************************************************
+ * キュー表示関数 (D3: ready キュー，D4: セマフォのキューの確認用)
+ *   担当: 松岡
+ *   [T3] 出力先 fp を選べるようにした (fp = 0 なら dbg_out，それも 0 なら stdout)．
+ *        set_dbg_out(com1out) とすればポート1 をデバッグ表示専用にできる．
+ *   ユーザタスクから呼ぶ (printf を使うので，走行レベル 7 の中では呼ばない)．
+ *
+ *   [T3] 表示はシリアル出力なので時間がかかり，表示の途中でタスク切替えが
+ *        起きるとキューが変わってしまう．そこで先にキューを丸ごとコピー
+ *        (スナップショット) してから，コピーの方を表示する．
+ *        コピーの前後で q_change が変わっていたら途中で切替えが起きたので
+ *        コピーし直す (タスク切替えは必ず addq を通るので検出できる)．
+ *        ユーザタスクは割込み禁止にできない (SR は特権) ので，この方法にした．
+ ***************************************************************/
+#define BARRIER() __asm__ __volatile__("" ::: "memory")  /*コンパイラに読む順番を入れ替えさせない*/
+
+typedef struct {
+  TASK_ID_TYPE curr;
+  TASK_ID_TYPE ready;
+  int          count[NUMSEMAPHORE];
+  TASK_ID_TYPE head[NUMSEMAPHORE];
+  TASK_ID_TYPE next[NUMTASK + 1];
+  int          used[NUMTASK + 1];
+} SNAPSHOT;
+
+/* 戻り値: 0 ならきれいにコピーできた，-1 なら何度やっても途中で変わった */
+static int take_snapshot(SNAPSHOT *s)
+{
+  int k, i;
+  unsigned int before;
+
+  for (k = 0; k < 8; k++) {
+    before = q_change;
+    BARRIER();
+    s->curr  = curr_task;
+    s->ready = ready;
+    for (i = 0; i < NUMSEMAPHORE; i++) {
+      s->count[i] = semaphore[i].count;
+      s->head[i]  = semaphore[i].task_list;
+    }
+    for (i = 0; i <= NUMTASK; i++) {
+      s->next[i] = task_tab[i].next;
+      s->used[i] = (i != 0 && task_tab[i].status == USED);
+    }
+    BARRIER();
+    if (before == q_change)
+      return 0;
+  }
+  return -1;
+}
+
+void set_dbg_out(FILE *fp)
+{
+  dbg_out = fp;
+}
+
+static FILE *out(FILE *fp)
+{
+  if (fp != 0)      return fp;
+  if (dbg_out != 0) return dbg_out;
+  return stdout;
+}
+
+/* キューの先頭 t から next をたどって "[ 2 3 ]" の形で出す．
+ * appear が 0 でなければ，出てきたタスクの回数を数える．
+ * 戻り値: たどった個数 (壊れていたら -1) */
+static int print_queue(FILE *fp, TASK_ID_TYPE t, const SNAPSHOT *s, int *appear)
+{
+  int n = 0;                       /*たどった個数*/
+
+  if (fp) fprintf(fp, "[");
+  while (t != NULLTASKID) {
+    if (t < 1 || t > NUMTASK) {    /*[T3]範囲外の ID → task_tab の外を読む前に止める*/
+      if (fp) fprintf(fp, " ?%d ]", t);
+      return -1;
+    }
+    if (n >= NUMTASK) {            /*多すぎる→ループしている*/
+      if (fp) fprintf(fp, " !LOOP ]");
+      return -1;
+    }
+    if (fp) fprintf(fp, " %d", t);
+    if (appear) appear[t]++;
+    t = s->next[t];
+    n++;
+  }
+  if (fp) fprintf(fp, " ]");
+  return n;
+}
+
+/*例: curr=1 ready=[ 2 3 ]*/
+void fshow_ready(FILE *fp)
+{
+  SNAPSHOT s;
+
+  fp = out(fp);
+  take_snapshot(&s);
+  fprintf(fp, "curr=%d ready=", s.curr);
+  print_queue(fp, s.ready, &s, 0);
+  fprintf(fp, "\n");
+  fflush(fp);
+}
+
+/* 例: sem[1] count=-1 queue=[ 2 ] */
+static void print_sem(FILE *fp, SEMAPHORE_ID_TYPE i, const SNAPSHOT *s)
+{
+  fprintf(fp, "sem[%d] count=%d queue=", i, s->count[i]);
+  print_queue(fp, s->head[i], s, 0);
+  fprintf(fp, "\n");
+}
+
+void fshow_sem(FILE *fp, SEMAPHORE_ID_TYPE sem_id)
+{
+  SNAPSHOT s;
+
+  fp = out(fp);
+  if (sem_id < 0 || sem_id >= NUMSEMAPHORE) {   /*[T3]範囲チェック*/
+    fprintf(fp, "sem[%d] : no such semaphore\n", sem_id);
+    fflush(fp);
+    return;
+  }
+  take_snapshot(&s);
+  print_sem(fp, sem_id, &s);
+  fflush(fp);
+}
+
+/* ready と全セマフォをまとめて表示し，最後にキューが正しいか調べる．
+ * [T3] 調べること (注意事項 4 p.43, p.20-21)
+ *   ・登録済みのタスクは「実行中」か「どれか 1 つのキュー」にちょうど 1 回いる
+ *   ・count >= 0 なら待ちタスクはいない，count < 0 なら待ちタスク数 = -count */
+void fshow_all_queues(FILE *fp)
+{
+  SNAPSHOT s;
+  int appear[NUMTASK + 1];
+  int i, n;
+
+  fp = out(fp);
+  if (take_snapshot(&s) < 0)
+    fprintf(fp, "(copy unstable)\n");
+
+  for (i = 0; i <= NUMTASK; i++)
+    appear[i] = 0;
+  if (s.curr >= 1 && s.curr <= NUMTASK)
+    appear[s.curr]++;
+
+  fprintf(fp, "curr=%d ready=", s.curr);
+  print_queue(fp, s.ready, &s, appear);
+  fprintf(fp, "\n");
+
+  for (i = 0; i < NUMSEMAPHORE; i++) {
+    print_sem(fp, i, &s);
+    n = print_queue(0, s.head[i], &s, appear);
+    if (n >= 0 && ((s.count[i] >= 0 && n != 0) ||
+                   (s.count[i] <  0 && n != -s.count[i])))
+      fprintf(fp, "  !! sem[%d] count=%d but %d waiting\n", i, s.count[i], n);
+  }
+
+  for (i = 1; i <= NUMTASK; i++) {
+    if (s.used[i] && appear[i] != 1)
+      fprintf(fp, "  !! task %d appears %d times (must be 1)\n", i, appear[i]);
+    if (!s.used[i] && appear[i] != 0)
+      fprintf(fp, "  !! unregistered task %d is in a queue\n", i);
+  }
+  fflush(fp);
+}
+
+/* テーマ2 と同じ呼び方 (dbg_out に出す) */
+void show_ready(void)                    { fshow_ready(0); }
+void show_sem(SEMAPHORE_ID_TYPE sem_id)  { fshow_sem(0, sem_id); }
+void show_all_queues(void)               { fshow_all_queues(0); }
+
+/***************************************************************
+ * スタック使用量の確認 [T3]
+ *   担当: 松岡
+ *   fill_stacks()       : 全スタックを 0xA5 で塗る．
+ *                         init_kernel() の後，set_task() の前に呼ぶ
+ *                         (set_task の中の init_stack が積んだ値を消さないため)．
+ *   fshow_stack_usage() : 各スタックの 0xA5 が消えている深さ = 使った最大量を出す．
+ *                         スタックは番地の大きい方から小さい方へ伸びるので，
+ *                         先頭 (番地の小さい方) から 0xA5 が続く長さを数える．
+ ***************************************************************/
+#define STACK_MARK 0xA5
+
+void fill_stacks(void)
+{
+  int i, k;
+
+  for (i = 0; i < NUMTASK; i++) {
+    for (k = 0; k < STKSIZE; k++) {
+      stacks[i].ustack[k] = (char)STACK_MARK;
+      stacks[i].sstack[k] = (char)STACK_MARK;
+    }
+  }
+}
+
+static int stack_used(const char *st)
+{
+  int k = 0;
+
+  while (k < STKSIZE && (unsigned char)st[k] == STACK_MARK)
+    k++;
+  return STKSIZE - k;
+}
+
+/* 例: task1 ustack  812/4096  sstack  196/4096 */
+void fshow_stack_usage(FILE *fp)
+{
+  int id, u, s;
+
+  fp = out(fp);
+  for (id = 1; id <= NUMTASK; id++) {
+    if (task_tab[id].status != USED)
+      continue;
+    u = stack_used(stacks[id - 1].ustack);
+    s = stack_used(stacks[id - 1].sstack);
+    fprintf(fp, "task%d ustack %4d/%d  sstack %4d/%d%s\n",
+            id, u, STKSIZE, s, STKSIZE,
+            (u >= STKSIZE || s >= STKSIZE) ? "  <-- OVERFLOW?" : "");
+  }
+  fflush(fp);
 }
