@@ -15,6 +15,7 @@ default:
 	@echo '# make test3_i1 -- I1 2 ポート目の確認             #'
 	@echo '# make test3_ch -- モニタの ch とポートの対応        #'
 	@echo '# make test3_fd -- fd とポートの対応（統合版の確認）  #'
+	@echo '# make user_<名前> -- 個人のアプリ user_<名前>.c      #'
 	@echo '# make clean  -- cleanup current directory        #'
 	@echo '# make depend -- make dependency in .depend       #'
 	@echo '###################################################'
@@ -22,7 +23,10 @@ default:
 TEST2_STAGES = test2_d1 test2_d2 test2_d3 test2_d4 test2_d5a test2_d5b test2_d5c
 TEST3_STAGES = test3_i1 test3_ch test3_fd
 
-.PHONY: test1 test2 test3 $(TEST2_STAGES) $(TEST3_STAGES)
+# 個人開発部のアプリ。一番上の user_<名前>.c ごとに make user_<名前> ができる。
+USER_APPS = $(basename $(wildcard user_*.c))
+
+.PHONY: test1 test2 test3 $(TEST2_STAGES) $(TEST3_STAGES) $(USER_APPS)
 
 all: test1 test2 test3
 
@@ -39,6 +43,10 @@ $(TEST2_STAGES):
 
 # テーマ3 の試験。部品は test3 と同じで、test3.c の代わりに test/test3_xxx.c を使う。
 $(TEST3_STAGES):
+	$(MAKE) LIB_JIKKEN=$(LIB_JIKKEN) -f Makefile.3 PROGRAM=$@
+
+# 個人のアプリ。部品は test3 と同じで、test3.c の代わりに user_<名前>.c を使う。
+$(USER_APPS):
 	$(MAKE) LIB_JIKKEN=$(LIB_JIKKEN) -f Makefile.3 PROGRAM=$@
 
 include $(LIB_JIKKEN)/make.conf
