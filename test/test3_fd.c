@@ -11,6 +11,9 @@
  *     k: read(4) で 1 行読む (エコーはポート 1)．ポート 0 の q で中止．
  *     e: fd 5 で read/write → -1，errno = EBADF (9) になるか．
  *     f: fcntl(fd, F_GETFL) の値．
+ *     s: scanf で数と語を読む (stdin = fd 0 → ポート 0．テキスト 3.1.4)．
+ *     t: fscanf(com1in, …) で数と語を読む (fd 4 → ポート 1)．読んだ値を
+ *        fprintf(com1out, …) でポート 1 にも返す．ポート 1 で打つまで返らない．
  *
  *   今のボードでは，ポート 1 (UART2) の出力が COM1 側の端末に先頭 1 文字
  *   欠けて出ることがある (12/16)．そのため，
@@ -190,9 +193,53 @@ static void test_fcntl(void)
     fflush(stdout);
 }
 
+/* 行の残り (改行まで) を捨てる．数でない入力で scanf が止まったとき，
+ * 残った文字が次の s・t に持ち越されないようにする． */
+static void drop_line(FILE *fp)
+{
+    int c;
+
+    do {
+        c = fgetc(fp);
+    } while (c != '\n' && c != EOF);
+}
+
+/* s: scanf (stdin → read(0) → ポート 0) */
+static void test_scanf(void)
+{
+    int num = 0, r;
+    char word[LINE_MAX] = "";
+
+    printf("\n== s: scanf(\"%%d %%s\"). type e.g. \"12 abc\" on the port0 terminal + Enter ==\n");
+    fflush(stdout);
+    r = scanf("%d %31s", &num, word);
+    drop_line(stdin);
+    printf("  scanf returned %d: num=%d word=\"%s\"  (expect 2, 12, abc)\n", r, num, word);
+    fflush(stdout);
+}
+
+/* t: fscanf(com1in) (fd 4 → read(4) → ポート 1)．結果はポート 0 と 1 の両方に出す． */
+static void test_fscanf1(void)
+{
+    int num = 0, r;
+    char word[LINE_MAX] = "";
+
+    printf("\n== t: fscanf(com1in, \"%%d %%s\"). type e.g. \"34 xyz\" on the port1 terminal + Enter ==\n");
+    printf("  (waits until port1 gets a line; no cancel)\n");
+    fflush(stdout);
+    fprintf(com1out, "\ntype \"34 xyz\" + Enter here (port1): ");
+    fflush(com1out);
+    r = fscanf(com1in, "%d %31s", &num, word);
+    drop_line(com1in);
+    printf("  fscanf(com1in) returned %d: num=%d word=\"%s\"  (expect 2, 34, xyz)\n", r, num, word);
+    fflush(stdout);
+    fprintf(com1out, "[S1 got %d \"%s\" ->port1]\n", num, word);
+    fflush(com1out);
+}
+
 static void menu(void)
 {
-    printf("\ntest3_fd: w=write labels  r=read(0)  k=read(4)  e=EBADF  f=fcntl\n");
+    printf("\ntest3_fd: w=write labels  r=read(0)  k=read(4)  e=EBADF  f=fcntl  s=scanf  t=fscanf(com1in)\n");
     fflush(stdout);
 }
 
@@ -219,6 +266,8 @@ int main(void)
         case 'k': test_read4(); break;
         case 'e': test_ebadf(); break;
         case 'f': test_fcntl(); break;
+        case 's': test_scanf(); break;
+        case 't': test_fscanf1(); break;
         default: break;
         }
         menu();
