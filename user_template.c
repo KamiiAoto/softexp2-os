@@ -52,6 +52,7 @@ int main(void)
 {
     init_com_streams();     /* fprintf(com1out, …) などを使う前に */
     init_kernel();
+    init_sem_count();       /* セマフォ 0・1 (ポートの出力) = 1，2〜7 = 0 (I9) */
     set_task(task1);
     set_task(task2);
     begin_sch();            /* ここからは戻らない */

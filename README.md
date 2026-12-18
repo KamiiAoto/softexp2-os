@@ -56,12 +56,12 @@ MC68VZ328（68000 互換）ボードで動くマルチタスクカーネルを C
 | I4 | 対応しない fd のときの返し方（資料は「EBADF にする」とだけ） | 2 | **実装済み**。`errno = EBADF` にして `-1` を返す（`read`・`write` とも）。`test3_fd` の `e` で確認（12/16） |
 | I5 | `read` のエコーを読んだポートへ返すこと、BS キーの扱い | 2 | **実装済み**。エコー・改行（`\r\n`）・BS の消去は、読んだポートへ返す。BS は `0x7f` で 1 文字消す（`\x08 \x08` を出す）。`0x08` は BS として扱わない |
 | I6 | `fcntl` の置き場所（`csys68k.c` に足すか、新しいファイルにして `Makefile.3` を直すか） | 2 ↔ 4 | **`csys68k.c` に足した**（`Makefile.3` は直さない）。`F_GETFL` なら `O_RDWR`、ほかは 0。`stdarg.h` を使い、`...` を省略しない |
-| I7 | ストリーム変数を定義する .c と extern を書くヘッダ、割当て関数の名前、`main` のどこで呼ぶか | 2 ↔ 4・全員 | **実装済み**。変数は `csys68k.c` で定義する。割当て関数は `int init_com_streams(void)`（成功で 0、失敗で −1）。`main` の最初（stdio を使う前）で呼ぶ。**ヘッダはまだ作っていない**ので、使う .c に `extern FILE *com1out;` などを書く（`test3_ex3.c` と同じ） |
+| I7 | ストリーム変数を定義する .c と extern を書くヘッダ、割当て関数の名前、`main` のどこで呼ぶか | 2 ↔ 4・全員 | **実装済み**。変数は `csys68k.c` で定義する。割当て関数は `int init_com_streams(void)`（成功で 0、失敗で −1）。`main` の最初（stdio を使う前）で呼ぶ。**12/18 決定：ヘッダは作らない**。使う .c に `extern FILE *com1out;` などを書く（`user_template.c`・`test3_ex3.c` と同じ） |
 | I8 | ポート1 は fd 4 だけ使うか。ポート0 側で fd 3 を使う場面があるか | 2 ↔ 全員 | **実装済み**。ポート 1 は fd 4 だけ。fd 3 は `com0in`・`com0out` が使う（ポート 0 の入出力）。`stdin`/`stdout` は今までどおり fd 0・1 |
-| I9 | 出力の排他の決まり（ポートごとのセマフォ番号、`fprintf` を P/V で囲む）、共同開発部用とアプリ用のセマフォ番号の割り振り | 5 ↔ 3 | |
-| I10 | `NUMTASK`・`STKSIZE` を増やすか（アプリのタスク数、`fprintf` のスタック使用量） | 3 ↔ 全員 | |
+| I9 | 出力の排他の決まり（ポートごとのセマフォ番号、`fprintf` を P/V で囲む）、共同開発部用とアプリ用のセマフォ番号の割り振り | 5 ↔ 3 | **12/18 決定**。`mtk_c.h` の割り振り表（#3）を正とする：0 = `SEM_COM0_OUT`・1 = `SEM_COM1_OUT`（初期値 1）、2〜7 = アプリで自由に使う（初期値 0）。アプリは `init_kernel()` の後に `init_sem_count()` を呼ぶ。複数のタスクが同じポートへ `printf`・`fprintf` するときは `P(SEM_COMn_OUT)`〜`V(SEM_COMn_OUT)` で囲む。共同開発部の試験（`test3_ex3` など）は自分で count を入れているので、直さない |
+| I10 | `NUMTASK`・`STKSIZE` を増やすか（アプリのタスク数、`fprintf` のスタック使用量） | 3 ↔ 全員 | **12/18 決定**。`NUMTASK` = 5、`STKSIZE` = 4096 のまま（`test3_dbg` で測った最大は 756 バイト）。タスクが 5 つで足りないときは #3 に言う |
 | I11 | 各自のアプリのビルド方法（`main` をどこに書くか、`make` の呼び方）。`test3.c` は共同開発部の試験に使う | 4 ↔ 全員 | **決定（12/17、PR #2 を merge）**。`main` は各自の `user_<名前>.c` に書き、`make user_<名前>` で作る（下の「個人開発部：アプリの作り方」） |
-| I12 | ブランチの切り方。`theme2-final` を壊さない。共同開発部ができたらタグ（例: `theme3-common`） | 4 ↔ 全員 | |
+| I12 | ブランチの切り方。`theme2-final` を壊さない。共同開発部ができたらタグ（例: `theme3-common`） | 4 ↔ 全員 | **12/18 決定**。共同開発部はタグ `theme3-common`。個人開発部は各自 `user-<名前>` ブランチで `user_<名前>.c` だけを直し、main へは PR で入れる。共有のファイル（`mtk_c.*`・`mtk_asm.s`・`csys68k.c`・`inchrw.s`・`outchr.s`・`Makefile*`）を直したいときは、別のブランチで PR を出し、班に一声かける |
 
 ### 進め方
 
@@ -88,11 +88,12 @@ m68k-term                             # xm user_<名前>.abs
 ```
 
 - 部品（カーネル・`csys68k.c`・`inbyte`/`outbyte`）は `test3` と同じ。違うのは最後の 1 つ（`test3.c` の代わりに `user_<名前>.c`）だけ。
-- `main`・`exit`・タスクは自分の `user_<名前>.c` に書く。`main` は `init_com_streams()` → `init_kernel()` → `set_task()` × n → `begin_sch()` の順（ひな形のとおり）。
+- `main`・`exit`・タスクは自分の `user_<名前>.c` に書く。`main` は `init_com_streams()` → `init_kernel()` → `init_sem_count()` → `set_task()` × n → `begin_sch()` の順（ひな形のとおり）。
 - `user_` で始まる .c を置くだけで `make user_<名前>` ができる。`Makefile` を直す必要はない。
 - ファイルを分けたい、ほかの .c も一緒にリンクしたいときは #4 に言う。
-- タスクは `NUMTASK`（今は 5）まで、セマフォは `NUMSEMAPHORE`（今は 5）まで。増やすときやセマフォの番号は #3 と決める（I9・I10）。
-- 複数のタスクから同じポートへ `printf`・`fprintf` するときの決まりは #5（例 3・I9）。決まるまでは、ひな形のように `write` で出すか、ポートを使うタスクを 1 つにする。
+- 作業は `user-<名前>` ブランチで行い、main へは PR で入れる（I12）。
+- タスクは `NUMTASK`（5）まで。セマフォは `NUMSEMAPHORE`（8）のうち 2〜7 番を自由に使ってよい（I9・I10）。
+- 複数のタスクから同じポートへ `printf`・`fprintf` するときは、`P(SEM_COM0_OUT)`〜`V(SEM_COM0_OUT)`（ポート 1 なら `SEM_COM1_OUT`）で囲む（I9）。ひな形の `main` は `init_sem_count()` を呼ぶので、初期値はそろっている。
 
 ### 仕様（テキスト第3章 p.50–53）
 
