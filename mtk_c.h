@@ -28,9 +28,9 @@
  * 定数 (p.35)
  ***************/
 #define NULLTASKID   0          /* キューの終端．タスク ID には使わない */
-#define NUMTASK      5          /* 最大タスク数 (p.35: 5 くらいで十分) */
+#define NUMTASK      8          /* 最大タスク数 (p.35 は 5 くらい．個人アプリで 7 タスク使うので 8 にした．12/18) */
 #define NUMSEMAPHORE 8          /* セマフォの数．下の割り振り表の行数*/
-#define STKSIZE      4096       /* NUMTASK × 2 × STKSIZE = 5 × 2 × 4096 */
+#define STKSIZE      4096       /* NUMTASK × 2 × STKSIZE = 8 × 2 × 4096 */
 
 
 /*セマフォ番号の割り振り表*/
