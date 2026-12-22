@@ -7,6 +7,12 @@
 #include "tanabe/game_state.h"
 #include "tanabe/renderer.h"
 
+#ifdef __GNUC__
+#define RND_NOINLINE __attribute__((noinline))
+#else
+#define RND_NOINLINE
+#endif
+
 /* 1 セルの表示状態 (4 バイト、68000 偶数整列) */
 typedef struct {
     char          ch;
@@ -82,9 +88,9 @@ static char rnd_cd_char(unsigned short cd)
 }
 
 /* 端末視点 (port: 0=P1視点, 1=P2視点) に応じた 1 マスの描画表現を決定 */
-static RENDER_CELL rnd_compute_cell(int port, const DRAW_SNAPSHOT *snap, int x, int y)
+static RND_NOINLINE void rnd_compute_cell(int port, const DRAW_SNAPSHOT *snap,
+                                          int x, int y, RENDER_CELL *out)
 {
-    RENDER_CELL cell;
     int self_id = (port == HAL_PORT_P1) ? ACTOR_P1 : ACTOR_P2;
     int opp_id  = (port == HAL_PORT_P1) ? ACTOR_P2 : ACTOR_P1;
     const MAP_CELL *mc = &snap->map[y][x];
@@ -93,40 +99,40 @@ static RENDER_CELL rnd_compute_cell(int port, const DRAW_SNAPSHOT *snap, int x, 
     /* 1. 自機を最優先で強調表示 */
     if (snap->actors[self_id].active && snap->actors[self_id].hp > 0U &&
         (int)snap->actors[self_id].x == x && (int)snap->actors[self_id].y == y) {
-        cell.ch   = '@';
-        cell.bold = 1U;
+        out->ch   = '@';
+        out->bold = 1U;
         if (mc->blast > 0U) {
-            cell.fg = HAL_FG_WHITE;
-            cell.bg = HAL_BG_RED;
+            out->fg = HAL_FG_WHITE;
+            out->bg = HAL_BG_RED;
         } else if (port == HAL_PORT_P1) {
-            cell.fg = HAL_FG_WHITE;
-            cell.bg = HAL_BG_BLUE;
+            out->fg = HAL_FG_WHITE;
+            out->bg = HAL_BG_BLUE;
         } else {
-            cell.fg = HAL_FG_YELLOW;
-            cell.bg = HAL_BG_RED;
+            out->fg = HAL_FG_YELLOW;
+            out->bg = HAL_BG_RED;
         }
-        return cell;
+        return;
     }
 
     /* 2. 相手プレイヤー */
     if (snap->actors[opp_id].active && snap->actors[opp_id].hp > 0U &&
         (int)snap->actors[opp_id].x == x && (int)snap->actors[opp_id].y == y) {
-        cell.ch   = 'E';
-        cell.bold = 1U;
-        cell.bg   = (mc->blast > 0U) ? HAL_BG_RED : HAL_COLOR_NONE;
-        cell.fg   = (opp_id == ACTOR_P1) ? HAL_FG_CYAN : HAL_FG_RED;
-        return cell;
+        out->ch   = 'E';
+        out->bold = 1U;
+        out->bg   = (mc->blast > 0U) ? HAL_BG_RED : HAL_COLOR_NONE;
+        out->fg   = (opp_id == ACTOR_P1) ? HAL_FG_CYAN : HAL_FG_RED;
+        return;
     }
 
     /* 3. CPU エージェント (CPU1 / CPU2) */
     for (cid = ACTOR_CPU1; cid <= ACTOR_CPU2; cid++) {
         if (snap->actors[cid].active && snap->actors[cid].hp > 0U &&
             (int)snap->actors[cid].x == x && (int)snap->actors[cid].y == y) {
-            cell.ch   = 'C';
-            cell.bold = 1U;
-            cell.fg   = HAL_FG_MAGENTA;
-            cell.bg   = (mc->blast > 0U) ? HAL_BG_RED : HAL_COLOR_NONE;
-            return cell;
+            out->ch   = 'C';
+            out->bold = 1U;
+            out->fg   = HAL_FG_MAGENTA;
+            out->bg   = (mc->blast > 0U) ? HAL_BG_RED : HAL_COLOR_NONE;
+            return;
         }
     }
 
@@ -134,77 +140,76 @@ static RENDER_CELL rnd_compute_cell(int port, const DRAW_SNAPSHOT *snap, int x, 
     for (k = 0; k < MAX_BOMBS; k++) {
         if (snap->bombs[k].active &&
             (int)snap->bombs[k].x == x && (int)snap->bombs[k].y == y) {
-            cell.ch   = (snap->bombs[k].ticks_left <= 4U) ? '!' : 'B';
-            cell.bold = 1U;
-            cell.fg   = HAL_FG_YELLOW;
-            cell.bg   = (snap->bombs[k].ticks_left <= 4U) ? HAL_BG_RED : HAL_COLOR_NONE;
-            return cell;
+            out->ch   = (snap->bombs[k].ticks_left <= 4U) ? '!' : 'B';
+            out->bold = 1U;
+            out->fg   = HAL_FG_YELLOW;
+            out->bg   = (snap->bombs[k].ticks_left <= 4U) ? HAL_BG_RED : HAL_COLOR_NONE;
+            return;
         }
     }
 
     /* 5. 爆発エフェクト */
     if (mc->blast > 0U) {
-        cell.ch   = '*';
-        cell.fg   = HAL_FG_YELLOW;
-        cell.bg   = HAL_BG_RED;
-        cell.bold = 1U;
-        return cell;
+        out->ch   = '*';
+        out->fg   = HAL_FG_YELLOW;
+        out->bg   = HAL_BG_RED;
+        out->bold = 1U;
+        return;
     }
 
     /* 6. アイテム */
     if (mc->item != ITEM_NONE) {
-        cell.fg   = HAL_FG_GREEN;
-        cell.bg   = HAL_COLOR_NONE;
-        cell.bold = 1U;
+        out->fg   = HAL_FG_GREEN;
+        out->bg   = HAL_COLOR_NONE;
+        out->bold = 1U;
         if (mc->item == ITEM_SCORE) {
-            cell.ch = '$';
+            out->ch = '$';
         } else if (mc->item == ITEM_HEAL) {
-            cell.ch = 'H';
+            out->ch = 'H';
         } else {
-            cell.ch = 'S';
+            out->ch = 'S';
         }
-        return cell;
+        return;
     }
 
     /* 7. 壁 / 障害物 */
     if (mc->terrain == TILE_WALL_HARD) {
-        cell.ch   = '#';
-        cell.fg   = HAL_FG_WHITE;
-        cell.bg   = HAL_COLOR_NONE;
-        cell.bold = 0U;
-        return cell;
+        out->ch   = '#';
+        out->fg   = HAL_FG_WHITE;
+        out->bg   = HAL_COLOR_NONE;
+        out->bold = 0U;
+        return;
     }
     if (mc->terrain == TILE_WALL_SOFT) {
-        cell.ch   = '+';
-        cell.fg   = HAL_FG_YELLOW;
-        cell.bg   = HAL_COLOR_NONE;
-        cell.bold = 0U;
-        return cell;
+        out->ch   = '+';
+        out->fg   = HAL_FG_YELLOW;
+        out->bg   = HAL_COLOR_NONE;
+        out->bold = 0U;
+        return;
     }
 
     /* 8. 陣地・空き床 */
     if (mc->owner == OWNER_P1) {
-        cell.ch   = '1';
-        cell.fg   = HAL_FG_CYAN;
-        cell.bg   = HAL_COLOR_NONE;
-        cell.bold = (port == HAL_PORT_P1) ? 1U : 0U;
+        out->ch   = '1';
+        out->fg   = HAL_FG_CYAN;
+        out->bg   = HAL_COLOR_NONE;
+        out->bold = (port == HAL_PORT_P1) ? 1U : 0U;
     } else if (mc->owner == OWNER_P2) {
-        cell.ch   = '2';
-        cell.fg   = HAL_FG_RED;
-        cell.bg   = HAL_COLOR_NONE;
-        cell.bold = (port == HAL_PORT_P2) ? 1U : 0U;
+        out->ch   = '2';
+        out->fg   = HAL_FG_RED;
+        out->bg   = HAL_COLOR_NONE;
+        out->bold = (port == HAL_PORT_P2) ? 1U : 0U;
     } else if (mc->owner == OWNER_CPU1 || mc->owner == OWNER_CPU2) {
-        cell.ch   = 'c';
-        cell.fg   = HAL_FG_MAGENTA;
-        cell.bg   = HAL_COLOR_NONE;
-        cell.bold = 0U;
+        out->ch   = 'c';
+        out->fg   = HAL_FG_MAGENTA;
+        out->bg   = HAL_COLOR_NONE;
+        out->bold = 0U;
     } else {
-        cell.ch   = '.';
-        cell.fg   = HAL_COLOR_NONE;
-        cell.bg   = HAL_COLOR_NONE;
-        cell.bold = 0U;
+        out->ch   = '.';
+        out->fg   = HAL_COLOR_NONE;
+        out->bg   = HAL_COLOR_NONE;
+        out->bold = 0U;
     }
-    return cell;
 }
 
 static int rnd_cell_equal(const RENDER_CELL *a, const RENDER_CELL *b)
@@ -216,7 +221,7 @@ static int rnd_cell_equal(const RENDER_CELL *a, const RENDER_CELL *b)
 }
 
 /* 試合画面の固定枠描画 (初回・リセット・RESULT からの復帰時のみ \x1b[2J) */
-static void rnd_draw_play_static(int port, unsigned char map_preset)
+static RND_NOINLINE void rnd_draw_play_static(int port, unsigned char map_preset)
 {
     int y;
 
@@ -293,14 +298,15 @@ static void rnd_draw_play_static(int port, unsigned char map_preset)
     hal_uart_puts(port, " #=Wall +=Soft   B7=Pause");
 }
 
-static void rnd_draw_map_diff(int port, const DRAW_SNAPSHOT *snap, int force_all)
+static RND_NOINLINE void rnd_draw_map_diff(int port, const DRAW_SNAPSHOT *snap, int force_all)
 {
     int x, y;
     int dirty_any = 0;
 
     for (y = 0; y < MAP_H; y++) {
         for (x = 0; x < MAP_W; x++) {
-            RENDER_CELL cur = rnd_compute_cell(port, snap, x, y);
+            RENDER_CELL cur;
+            rnd_compute_cell(port, snap, x, y, &cur);
             if (force_all || !rnd_cell_equal(&cur, &g_rnd_prev_frame[port][y][x])) {
                 hal_term_move(port, 3 + y, 2 + x);
                 hal_term_reset_attr(port);
@@ -319,7 +325,7 @@ static void rnd_draw_map_diff(int port, const DRAW_SNAPSHOT *snap, int force_all
     }
 }
 
-static void rnd_draw_hud_diff(int port, const DRAW_SNAPSHOT *snap, int force_all)
+static RND_NOINLINE void rnd_draw_hud_diff(int port, const DRAW_SNAPSHOT *snap, int force_all)
 {
     int self_id = (port == HAL_PORT_P1) ? ACTOR_P1 : ACTOR_P2;
     int opp_id  = (port == HAL_PORT_P1) ? ACTOR_P2 : ACTOR_P1;
@@ -458,7 +464,7 @@ static void rnd_draw_hud_diff(int port, const DRAW_SNAPSHOT *snap, int force_all
 }
 
 /* リザルト画面の描画 (STATE_RESULT 遷移時に 1 回だけ \x1b[2J で切替) */
-static void rnd_draw_result_screen(int port, const DRAW_SNAPSHOT *snap)
+static RND_NOINLINE void rnd_draw_result_screen(int port, const DRAW_SNAPSHOT *snap)
 {
     unsigned char self_win = (port == HAL_PORT_P1) ? WINNER_P1 : WINNER_P2;
     unsigned short cpu_terr =

@@ -11,7 +11,6 @@
  *     5. task_rng  (250ms : PRNG アイテム湧き・ボム爆発・60秒制限時間/勝敗)
  *     6. task_draw (66ms  : スナップショット取得・USB0/USB1 差分描画/リザルト)
  ***************************************************************/
-#include <stdio.h>
 #include "mtk_c.h"
 #include "tanabe/app_config.h"
 #include "tanabe/hal.h"
@@ -26,9 +25,6 @@
 #include "tanabe/game_state.c"
 #include "tanabe/renderer.c"
 #include "tanabe/tasks.c"
-
-extern int init_com_streams(void);
-extern FILE *com0in, *com0out, *com1in, *com1out;
 
 /* プログラム終了処理 (main から戻らないがリンクに必要) */
 void exit(int status)
@@ -56,7 +52,8 @@ int main(void)
     unsigned char initial_preset;
     unsigned char initial_cpu;
 
-    init_com_streams();
+    /* 本アプリは stdio (fdopen/malloc) を使わず outbyte() 直接出力のため
+     * init_com_streams() は呼ばない (動的メモリ確保の完全排除) */
     init_kernel();
     init_sem_count();
     init_app_semaphores();

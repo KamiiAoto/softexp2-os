@@ -6,6 +6,12 @@
 #include "tanabe/event_queue.h"
 #include "tanabe/game_state.h"
 
+#ifdef __GNUC__
+#define GS_NOINLINE __attribute__((noinline))
+#else
+#define GS_NOINLINE
+#endif
+
 /* すべての共有データは static (BSS) に配置 (スタック配置厳禁) */
 static GAME_META     g_game_meta;
 static ACTOR_STATE   g_actors[MAX_ACTORS];
@@ -89,7 +95,7 @@ static int gs_is_spawn_safe_zone(int x, int y)
     return 0;
 }
 
-static void gs_build_map_locked(unsigned char preset)
+static GS_NOINLINE void gs_build_map_locked(unsigned char preset)
 {
     int x, y;
 
@@ -295,13 +301,14 @@ static int gs_move_actor_locked(int actor_id, unsigned char dir, unsigned char *
     return 1;
 }
 
-static void gs_setup_world_locked(unsigned char map_preset, unsigned char cpu_enable)
+static GS_NOINLINE void gs_setup_world_locked(unsigned char map_preset, unsigned char cpu_enable, int read_timer)
 {
     unsigned char prev_gen = g_game_meta.reset_gen;
     unsigned char prev_sw  = g_game_meta.sw_snapshot;
     unsigned char prev_btn = g_game_meta.btn_snapshot;
     unsigned long prev_io  = g_game_meta.io_ticks;
     unsigned long prev_dr  = g_game_meta.draw_frames;
+    unsigned long gen_mix;
 
     memset(&g_game_meta, 0, sizeof(g_game_meta));
     memset(g_actors, 0, sizeof(g_actors));
@@ -364,10 +371,14 @@ static void gs_setup_world_locked(unsigned char map_preset, unsigned char cpu_en
         g_map_grid[MAP_H - 2][1].owner = OWNER_CPU2;
     }
 
-    /* 乱数シードに TCN1 と reset_gen を混ぜる */
-    g_prng_state ^= ((unsigned long)hal_read_tcn1() << 16) ^
-                    ((unsigned long)g_game_meta.reset_gen * 0x9E3779B9UL) ^
-                    0x13579BDFUL;
+    /* 乱数シード混合 (__mulsi3 不使用・シフト/XOR のみ。TCN1 はタイマ起動後のみ読取) */
+    gen_mix = (unsigned long)g_game_meta.reset_gen;
+    gen_mix = (gen_mix << 21) ^ (gen_mix << 11) ^ (gen_mix << 3) ^ gen_mix;
+    g_prng_state ^= gen_mix ^ 0x13579BDFUL;
+    if (read_timer) {
+        g_prng_state ^= ((unsigned long)hal_read_tcn1() << 16) ^
+                        (unsigned long)hal_read_tcn1();
+    }
     if (g_prng_state == 0UL) {
         g_prng_state = 0xCAFEBABEUL;
     }
@@ -381,8 +392,10 @@ static void gs_setup_world_locked(unsigned char map_preset, unsigned char cpu_en
 void gs_init_world(unsigned char map_preset, unsigned char cpu_enable)
 {
     g_game_meta.reset_gen = 0U;
-    g_prng_state = 0x12345678UL ^ (unsigned long)hal_read_tcn1();
-    gs_setup_world_locked(map_preset, cpu_enable);
+    g_prng_state = 0x12345678UL ^
+                   ((unsigned long)map_preset << 8) ^
+                   ((unsigned long)cpu_enable << 4);
+    gs_setup_world_locked(map_preset, cpu_enable, 0);
 }
 
 void gs_reset_world(unsigned char map_preset, unsigned char cpu_enable)
@@ -398,7 +411,7 @@ void gs_reset_world(unsigned char map_preset, unsigned char cpu_enable)
 
     /* STATE_INIT -> STATE_PLAY 遷移相当の再構築 */
     g_game_meta.state = STATE_INIT;
-    gs_setup_world_locked(map_preset, cpu_enable);
+    gs_setup_world_locked(map_preset, cpu_enable, 1);
 
     /* 逆順解放: MAP(4) -> BOMBS(3) -> ACTORS(2) -> META(1) */
     V(SEM_MTX_MAP);
@@ -647,7 +660,7 @@ static void gs_blast_cell_locked(int owner_id, int cx, int cy,
     }
 }
 
-static void gs_detonate_all_locked(int q_count, int *ev_flag)
+static GS_NOINLINE void gs_detonate_all_locked(int q_count, int *ev_flag)
 {
     static const int dx[4] = { 0,  0, -1, 1 };
     static const int dy[4] = { -1, 1,  0, 0 };
@@ -692,7 +705,7 @@ static void gs_detonate_all_locked(int q_count, int *ev_flag)
     }
 }
 
-static void gs_try_spawn_item_locked(void)
+static GS_NOINLINE void gs_try_spawn_item_locked(void)
 {
     int x, y;
     unsigned int item_count = 0U;
@@ -796,6 +809,8 @@ void gs_rng_tick(void)
         gs_detonate_all_locked(det_count, &ev_flag);
     }
 
+    /* タイマ起動後の TCN1 下位ビットを PRNG に軽く混合 */
+    g_prng_state ^= (unsigned long)hal_read_tcn1();
     gs_try_spawn_item_locked();
 
     /* 逆順解放: MAP(4) -> BOMBS(3) -> ACTORS(2) */
@@ -901,7 +916,7 @@ static int gs_cell_in_bomb_danger_locked(int cx, int cy, int max_ticks)
     return 0;
 }
 
-static void gs_cpu_step_one_locked(int cid)
+static GS_NOINLINE void gs_cpu_step_one_locked(int cid)
 {
     static const int dx[4] = { 0,  0, -1, 1 };
     static const int dy[4] = { -1, 1,  0, 0 };

@@ -20,6 +20,12 @@
 #include "tanabe/app_config.h"
 #include "tanabe/hal.h"
 
+#ifdef __GNUC__
+#define HAL_NOINLINE __attribute__((noinline))
+#else
+#define HAL_NOINLINE
+#endif
+
 /* outchr.s で定義されている 1 文字送信ルーチン (I2 案 A: ポートが先) */
 extern void outbyte(int ch, unsigned char c);
 
@@ -127,7 +133,7 @@ void hal_uart_unlock(int port)
     }
 }
 
-void hal_uart_putc(int port, char c)
+HAL_NOINLINE void hal_uart_putc(int port, char c)
 {
     if (port != HAL_PORT_P1 && port != HAL_PORT_P2) {
         return;
@@ -135,7 +141,7 @@ void hal_uart_putc(int port, char c)
     outbyte(port, (unsigned char)c);
 }
 
-void hal_uart_puts(int port, const char *s)
+HAL_NOINLINE void hal_uart_puts(int port, const char *s)
 {
     if (s == 0) {
         return;
@@ -146,7 +152,7 @@ void hal_uart_puts(int port, const char *s)
     }
 }
 
-void hal_uart_put_uint(int port, unsigned long val)
+HAL_NOINLINE void hal_uart_put_uint(int port, unsigned long val)
 {
     char buf[12]; /* 32bit 最大 10 桁 + 余裕 (スタック 12B のみ) */
     int n = 0;
@@ -178,7 +184,7 @@ void hal_uart_put_int(int port, long val)
     hal_uart_put_uint(port, mag);
 }
 
-void hal_uart_put_uint_pad(int port, unsigned long val, int width, char pad)
+HAL_NOINLINE void hal_uart_put_uint_pad(int port, unsigned long val, int width, char pad)
 {
     char buf[12];
     int n = 0;
@@ -235,7 +241,7 @@ void hal_term_clear(int port)
     hal_uart_puts(port, "\x1b[2J\x1b[H");
 }
 
-void hal_term_move(int port, int row, int col)
+HAL_NOINLINE void hal_term_move(int port, int row, int col)
 {
     if (row < 1) {
         row = 1;
@@ -255,12 +261,12 @@ void hal_term_clear_eol(int port)
     hal_uart_puts(port, "\x1b[K");
 }
 
-void hal_term_reset_attr(int port)
+HAL_NOINLINE void hal_term_reset_attr(int port)
 {
     hal_uart_puts(port, "\x1b[0m");
 }
 
-void hal_term_color(int port, int fg, int bg, int bold)
+HAL_NOINLINE void hal_term_color(int port, int fg, int bg, int bold)
 {
     int first = 1;
 
@@ -337,7 +343,7 @@ static void hal_spin_slice(unsigned long loops)
     }
 }
 
-void hal_wait_ms(unsigned long ms)
+HAL_NOINLINE void hal_wait_ms(unsigned long ms)
 {
     unsigned long remaining = ms;
 
