@@ -30,33 +30,16 @@
 extern void outbyte(int ch, unsigned char c);
 
 /* 物理レジスタアドレス定数 (HARDWARE.md 準拠) */
+#define HAL_ADDR_TRAP2_VEC 0x00000088UL  /* ベクタ 34 (TRAP #2: 34 * 4 = 0x88) */
 #define HAL_ADDR_PUSHSW    0x00FFF419UL
 #define HAL_ADDR_TOGGLESW  0x00D00041UL
 #define HAL_ADDR_TCMP1     0x00FFF604UL
 #define HAL_ADDR_TCN1      0x00FFF608UL
 
-/* -------------------------------------------------------------
- * メモリマップド I/O レジスタ定義 (すべて volatile・規定サイズ厳守)
- *   HAL_VIRTUAL_TEST 定義時のみ仮想テスト用レジスタへ差し替える。
- *   実機ビルド時はそのまま物理アドレスへ直接アクセスする。
- * ------------------------------------------------------------- */
-#ifdef HAL_VIRTUAL_TEST
-extern volatile unsigned char  vhal_reg_pushsw;
-extern volatile unsigned char  vhal_reg_togglesw;
-extern volatile unsigned short vhal_reg_tcmp1;
-extern volatile unsigned short vhal_reg_tcn1;
-extern volatile unsigned char  vhal_reg_led[8];
-
-#define HAL_REG_PUSHSW     (vhal_reg_pushsw)
-#define HAL_REG_TOGGLESW   (vhal_reg_togglesw)
-#define HAL_REG_TCMP1      (vhal_reg_tcmp1)
-#define HAL_REG_TCN1       (vhal_reg_tcn1)
-#else
-#define HAL_REG_PUSHSW     (*(volatile unsigned char  *)HAL_ADDR_PUSHSW)
-#define HAL_REG_TOGGLESW   (*(volatile unsigned char  *)HAL_ADDR_TOGGLESW)
-#define HAL_REG_TCMP1      (*(volatile unsigned short *)HAL_ADDR_TCMP1)
-#define HAL_REG_TCN1       (*(volatile unsigned short *)HAL_ADDR_TCN1)
-#endif
+/* TRAP #2 スーパバイザ MMIO サービス番号 */
+#define HAL_MMIO_OP_READ_B  0UL
+#define HAL_MMIO_OP_READ_W  1UL
+#define HAL_MMIO_OP_WRITE_B 2UL
 
 static const unsigned long hal_led_addr[8] = {
     0x00D00039UL, /* LED0 (右端) */
@@ -69,19 +52,167 @@ static const unsigned long hal_led_addr[8] = {
     0x00D0002FUL  /* LED7 (左端) */
 };
 
+/* -------------------------------------------------------------
+ * スーパバイザモード MMIO ブリッジ (MC68VZ328 SCR.SO=1 対策)
+ *
+ *   MC68VZ328 では SCR.SO=1 のとき、ユーザモード (FC=0x01) から
+ *   内蔵 I/O 空間 (0xFFF000..0xFFFFFF: PUSHSW=0xFFF419, TCN1=0xFFF608 等)
+ *   へ直接アクセスするとバスエラー (BUSerror, fc:0x01) が発生する。
+ *   すべての物理 MMIO 読書きを TRAP #2 (0x088) 経由でスーパバイザモード
+ *   (S=1, FC=101) で実行することで、ユーザタスクからの安全な I/O を保証する。
+ * ------------------------------------------------------------- */
+#ifdef HAL_VIRTUAL_TEST
+extern volatile unsigned char  vhal_reg_pushsw;
+extern volatile unsigned char  vhal_reg_togglesw;
+extern volatile unsigned short vhal_reg_tcmp1;
+extern volatile unsigned short vhal_reg_tcn1;
+extern volatile unsigned char  vhal_reg_led[8];
+
+static int g_hal_trap2_installed = 0;
+
+void hal_init(void)
+{
+    g_hal_trap2_installed = 1;
+}
+
+int hal_is_trap2_installed(void)
+{
+    return g_hal_trap2_installed;
+}
+
+static HAL_NOINLINE unsigned long hal_mmio_call(unsigned long op,
+                                                unsigned long addr,
+                                                unsigned long val)
+{
+    int i;
+    if (!g_hal_trap2_installed) {
+        /* 仮想環境でも hal_init() 未呼出しを即座に検知可能にする */
+        return 0UL;
+    }
+    if (op == HAL_MMIO_OP_READ_B) {
+        if (addr == HAL_ADDR_PUSHSW) {
+            return (unsigned long)vhal_reg_pushsw;
+        }
+        if (addr == HAL_ADDR_TOGGLESW) {
+            return (unsigned long)vhal_reg_togglesw;
+        }
+        return 0UL;
+    }
+    if (op == HAL_MMIO_OP_READ_W) {
+        if (addr == HAL_ADDR_TCMP1) {
+            return (unsigned long)vhal_reg_tcmp1;
+        }
+        if (addr == HAL_ADDR_TCN1) {
+            return (unsigned long)vhal_reg_tcn1;
+        }
+        return 0UL;
+    }
+    if (op == HAL_MMIO_OP_WRITE_B) {
+        for (i = 0; i < 8; i++) {
+            if (addr == hal_led_addr[i]) {
+                vhal_reg_led[i] = (unsigned char)(val & 0xFFUL);
+                break;
+            }
+        }
+        return 0UL;
+    }
+    return 0UL;
+}
+#elif defined(__m68k__)
+/* 実機 68000 用 TRAP #2 ハンドラ + 呼出しスタブ
+ *   - 呼び出し規約 (m68k C ABI):
+ *       4(%sp)=op, 8(%sp)=addr, 12(%sp)=val -> 戻り値 %d0
+ *   - ハンドラは %a0 のみ SSP 上に退避・復元し、rte で元のモードへ復帰。
+ *   - TRAP #2 実行中は S=1 となるため、hard_clock() の btst #5,68(%sp) とも完全整合。 */
+extern void          hal_mmio_trap2_handler(void);
+extern unsigned long hal_mmio_call_asm(unsigned long op,
+                                       unsigned long addr,
+                                       unsigned long val);
+
+__asm__(
+    ".text\n\t"
+    ".even\n\t"
+    "hal_mmio_trap2_handler:\n\t"
+    "    move.l  %a0, -(%sp)\n\t"
+    "    movea.l %d1, %a0\n\t"
+    "    tst.l   %d0\n\t"
+    "    bne.s   1f\n\t"
+    "    moveq   #0, %d0\n\t"
+    "    move.b  (%a0), %d0\n\t"
+    "    bra.s   3f\n\t"
+    "1:\n\t"
+    "    cmpi.l  #1, %d0\n\t"
+    "    bne.s   2f\n\t"
+    "    moveq   #0, %d0\n\t"
+    "    move.w  (%a0), %d0\n\t"
+    "    bra.s   3f\n\t"
+    "2:\n\t"
+    "    cmpi.l  #2, %d0\n\t"
+    "    bne.s   3f\n\t"
+    "    move.b  %d2, (%a0)\n\t"
+    "    moveq   #0, %d0\n\t"
+    "3:\n\t"
+    "    movea.l (%sp)+, %a0\n\t"
+    "    rte\n\t"
+    ".even\n\t"
+    "hal_mmio_call_asm:\n\t"
+    "    movem.l %d1-%d2, -(%sp)\n\t"
+    "    move.l  12(%sp), %d0\n\t"
+    "    move.l  16(%sp), %d1\n\t"
+    "    move.l  20(%sp), %d2\n\t"
+    "    trap    #2\n\t"
+    "    movem.l (%sp)+, %d1-%d2\n\t"
+    "    rts\n\t"
+);
+
+void hal_init(void)
+{
+    volatile unsigned long vec_addr = HAL_ADDR_TRAP2_VEC;
+    *(void (* volatile *)(void))vec_addr = hal_mmio_trap2_handler;
+}
+
+static HAL_NOINLINE unsigned long hal_mmio_call(unsigned long op,
+                                                unsigned long addr,
+                                                unsigned long val)
+{
+    return hal_mmio_call_asm(op, addr, val);
+}
+#else
+/* 非 m68k ホスト構文チェック専用フォールバック */
+void hal_init(void)
+{
+}
+
+static HAL_NOINLINE unsigned long hal_mmio_call(unsigned long op,
+                                                unsigned long addr,
+                                                unsigned long val)
+{
+    if (op == HAL_MMIO_OP_READ_B) {
+        return (unsigned long)(*(volatile unsigned char *)addr);
+    }
+    if (op == HAL_MMIO_OP_READ_W) {
+        return (unsigned long)(*(volatile unsigned short *)addr);
+    }
+    if (op == HAL_MMIO_OP_WRITE_B) {
+        *(volatile unsigned char *)addr = (unsigned char)(val & 0xFFUL);
+    }
+    return 0UL;
+}
+#endif
+
 static const char hal_hex_digits[16] = "0123456789ABCDEF";
 
 /* -------------------------------------------------------------
- * 物理 I/O 読取・ボード LED
+ * 物理 I/O 読取・ボード LED (すべて TRAP #2 スーパバイザ経由)
  * ------------------------------------------------------------- */
 unsigned char hal_read_pushsw_raw(void)
 {
-    return HAL_REG_PUSHSW;
+    return (unsigned char)(hal_mmio_call(HAL_MMIO_OP_READ_B, HAL_ADDR_PUSHSW, 0UL) & 0xFFUL);
 }
 
 unsigned char hal_read_pushsw(void)
 {
-    unsigned char raw = HAL_REG_PUSHSW;
+    unsigned char raw = hal_read_pushsw_raw();
     /* 下位 4bit が PD0〜PD3。押下時に 0 なので反転して押下 = 1 に正規化 */
     return (unsigned char)((~raw) & 0x0FU);
 }
@@ -89,7 +220,7 @@ unsigned char hal_read_pushsw(void)
 unsigned char hal_read_togglesw(void)
 {
     /* HARDWARE.md 第 7 節: 0xD00041 (.b) 正論理 (ON=1 / OFF=0) */
-    return HAL_REG_TOGGLESW;
+    return (unsigned char)(hal_mmio_call(HAL_MMIO_OP_READ_B, HAL_ADDR_TOGGLESW, 0UL) & 0xFFUL);
 }
 
 void hal_led_putc(int idx, char c)
@@ -104,12 +235,7 @@ void hal_led_putc(int idx, char c)
     if (ch < 0x20U || ch > 0x7EU) {
         ch = (unsigned char)' ';
     }
-#ifdef HAL_VIRTUAL_TEST
-    (void)hal_led_addr;
-    vhal_reg_led[idx] = ch;
-#else
-    *(volatile unsigned char *)hal_led_addr[idx] = ch;
-#endif
+    (void)hal_mmio_call(HAL_MMIO_OP_WRITE_B, hal_led_addr[idx], (unsigned long)ch);
 }
 
 /* -------------------------------------------------------------
@@ -314,12 +440,12 @@ void hal_yield(void)
 
 unsigned short hal_read_tcn1(void)
 {
-    return HAL_REG_TCN1;
+    return (unsigned short)(hal_mmio_call(HAL_MMIO_OP_READ_W, HAL_ADDR_TCN1, 0UL) & 0xFFFFUL);
 }
 
 unsigned short hal_read_tcmp1(void)
 {
-    return HAL_REG_TCMP1;
+    return (unsigned short)(hal_mmio_call(HAL_MMIO_OP_READ_W, HAL_ADDR_TCMP1, 0UL) & 0xFFFFUL);
 }
 
 unsigned long hal_tcn1_delta_01ms(unsigned short prev,

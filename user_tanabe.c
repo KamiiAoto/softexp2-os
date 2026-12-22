@@ -55,6 +55,7 @@ int main(void)
     /* 本アプリは stdio (fdopen/malloc) を使わず outbyte() 直接出力のため
      * init_com_streams() は呼ばない (動的メモリ確保の完全排除) */
     init_kernel();
+    hal_init(); /* TRAP #2 (0x088): ユーザモードからの MMIO バスエラー回避 */
     init_sem_count();
     init_app_semaphores();
 
