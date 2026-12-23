@@ -10,10 +10,13 @@
 #ifndef TANABE_HAL_H
 #define TANABE_HAL_H
 
-/* 協調ウェイト 1ms あたりの基準ループ回数
- * HARDWARE.md: MC68VZ328 = 33.161216 MHz (volatile ループ約 1000 回 ≒ 1ms 基準) */
+/* 協調ウェイト 1ms あたりの基準ループ回数 (フォールバック用)
+ * および TCN1 ポーリング間の極小スピン回数 (約 0.12ms ≒ 50 回) */
 #ifndef HAL_LOOPS_PER_MS
 #define HAL_LOOPS_PER_MS    1000UL
+#endif
+#ifndef HAL_IDLE_SLICE_LOOPS
+#define HAL_IDLE_SLICE_LOOPS 50UL
 #endif
 
 /* ANSI 色定数 (0 を渡すと色指定を省略) */

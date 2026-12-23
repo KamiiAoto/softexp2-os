@@ -30,7 +30,7 @@
  *   階層 1 : SEM_MTX_META    (初期値 1) - ゲーム状態・時間・ルールSW・ログ
  *   階層 2 : SEM_MTX_ACTORS  (初期値 1) - P1/P2/CPU1/CPU2 の状態
  *   階層 3 : SEM_MTX_BOMBS   (初期値 1) - ボム配列
- *   階層 4 : SEM_MTX_MAP     (初期値 1) - 21x15 マップ配列
+ *   階層 4 : SEM_MTX_MAP     (初期値 1) - 13x9 マップ配列
  *   階層 5 : SEM_COM0_OUT    (初期値 1) - USB0 送信調停 (mtk_c.h 定義済)
  *            SEM_COM1_OUT    (初期値 1) - USB1 送信調停 (mtk_c.h 定義済)
  *
@@ -71,10 +71,10 @@
 #define DIR_RIGHT          3U            /* 11 = 右 */
 
 /* =============================================================
- * ゲーム基本定数 (SPEC.md 準拠)
+ * ゲーム基本定数 (SPEC.md 準拠・実機軽量化版 13x9 フィールド)
  * ============================================================= */
-#define MAP_W              21
-#define MAP_H              15
+#define MAP_W              13
+#define MAP_H              9
 #define MAX_ACTORS         4
 #define MAX_BOMBS          8
 #define EV_QUEUE_CAP       16U           /* 2 のべき乗 (リングバッファ深度 16) */
@@ -139,7 +139,7 @@
 #define SHIELD_CD_TICKS       8U         /* シールド CD = 2.0 秒 */
 #define CPU_BOMB_CD_TICKS     12U        /* CPU ボム CD = 3.0 秒 */
 #define BLAST_FLASH_TICKS     2U         /* 爆発エフェクト表示 0.5 秒 */
-#define MAX_ITEMS_ON_MAP      4U         /* マップ上アイテム上限 */
+#define MAX_ITEMS_ON_MAP      3U         /* マップ上アイテム上限 (13x9 用バランス) */
 #define LOG_TEXT_LEN          24         /* 簡易戦況ログ最大長 (NULL含む) */
 
 /* タスク周期・デバウンス定数 */
@@ -147,6 +147,6 @@
 #define IO_DEBOUNCE_TICKS  2U            /* 連続一致 2 回 (20ms) で確定 */
 #define CPU_PERIOD_MS      200UL         /* Task_CPU 周期 (200ms) */
 #define RNG_PERIOD_MS      250UL         /* Task_RNG 周期 (250ms) */
-#define DRAW_PERIOD_MS     66UL          /* Task_Draw 描画周期 (66ms ≒ 15fps) */
+#define DRAW_PERIOD_MS     80UL          /* Task_Draw 描画周期 (80ms ≒ 12.5fps) */
 
 #endif /* TANABE_APP_CONFIG_H */

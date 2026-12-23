@@ -367,6 +367,28 @@ void hal_term_clear(int port)
     hal_uart_puts(port, "\x1b[2J\x1b[H");
 }
 
+/* 0..99 の 2 桁整数を 32bit 除算 (__udivsi3/__umodsi3) なしで高速出力 */
+static void hal_uart_put_u2_fast(int port, int val)
+{
+    int tens = 0;
+
+    if (val < 0) {
+        val = 0;
+    }
+    if (val >= 100) {
+        hal_uart_put_uint(port, (unsigned long)val);
+        return;
+    }
+    while (val >= 10) {
+        val -= 10;
+        tens++;
+    }
+    if (tens > 0) {
+        hal_uart_putc(port, (char)('0' + tens));
+    }
+    hal_uart_putc(port, (char)('0' + val));
+}
+
 HAL_NOINLINE void hal_term_move(int port, int row, int col)
 {
     if (row < 1) {
@@ -376,9 +398,9 @@ HAL_NOINLINE void hal_term_move(int port, int row, int col)
         col = 1;
     }
     hal_uart_puts(port, "\x1b[");
-    hal_uart_put_uint(port, (unsigned long)row);
+    hal_uart_put_u2_fast(port, row);
     hal_uart_putc(port, ';');
-    hal_uart_put_uint(port, (unsigned long)col);
+    hal_uart_put_u2_fast(port, col);
     hal_uart_putc(port, 'H');
 }
 
@@ -405,14 +427,14 @@ HAL_NOINLINE void hal_term_color(int port, int fg, int bg, int bold)
         if (!first) {
             hal_uart_putc(port, ';');
         }
-        hal_uart_put_uint(port, (unsigned long)fg);
+        hal_uart_put_u2_fast(port, fg);
         first = 0;
     }
     if (bg != HAL_COLOR_NONE) {
         if (!first) {
             hal_uart_putc(port, ';');
         }
-        hal_uart_put_uint(port, (unsigned long)bg);
+        hal_uart_put_u2_fast(port, bg);
         first = 0;
     }
     if (first) {
@@ -471,18 +493,43 @@ static void hal_spin_slice(unsigned long loops)
 
 HAL_NOINLINE void hal_wait_ms(unsigned long ms)
 {
-    unsigned long remaining = ms;
+    unsigned long target_01ms;
+    unsigned long elapsed_01ms = 0UL;
+    unsigned short period;
+    unsigned short prev;
+    unsigned long guard = 0UL;
+    unsigned long max_guard;
 
-    if (remaining == 0UL) {
+    if (ms == 0UL) {
         hal_yield();
         return;
     }
 
-    /* 5ms ごとに hal_yield() を挟み、他タスクの応答性を保つ */
-    while (remaining > 0UL) {
-        unsigned long chunk = (remaining > 5UL) ? 5UL : remaining;
-        hal_spin_slice(chunk * HAL_LOOPS_PER_MS);
+    /* HARDWARE.md 第 5 節: TCN1 は 0.1ms/tick (TCMP1=10000 で 1.0s 周期)。
+     * ビジースピンで CPU を占有せず、極小ポーズ + skipmt() で実時間待機する。 */
+    target_01ms = ms * 10UL;
+    period      = hal_read_tcmp1();
+    if (period == 0U) {
+        period = 10000U;
+    }
+    prev      = hal_read_tcn1();
+#ifdef HAL_VIRTUAL_TEST
+    /* 仮想テスト時はタイマ未進行でも決まった切替回数で戻るように上限を抑える */
+    max_guard = (ms + 4UL) / 5UL;
+    if (max_guard < 1UL) {
+        max_guard = 1UL;
+    }
+#else
+    max_guard = ms * 40UL + 32UL;
+#endif
+
+    while (elapsed_01ms < target_01ms && guard < max_guard) {
+        unsigned short now;
+        hal_spin_slice(HAL_IDLE_SLICE_LOOPS);
         hal_yield();
-        remaining -= chunk;
+        now = hal_read_tcn1();
+        elapsed_01ms += hal_tcn1_delta_01ms(prev, now, period);
+        prev = now;
+        guard++;
     }
 }

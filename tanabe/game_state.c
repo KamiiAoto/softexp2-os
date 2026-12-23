@@ -77,20 +77,20 @@ static int gs_owner_to_actor(unsigned char owner)
     }
 }
 
-/* 4 隅の 3x3 スポーン周辺 (P1, P2, CPU1, CPU2) は常に通行可能を保証 */
+/* 4 隅の 2x2 スポーン周辺 (P1, P2, CPU1, CPU2) は常に通行可能を保証 */
 static int gs_is_spawn_safe_zone(int x, int y)
 {
     if (x <= 2 && y <= 2) {
         return 1; /* P1: (1,1) */
     }
     if (x >= (MAP_W - 3) && y >= (MAP_H - 3)) {
-        return 1; /* P2: (19,13) */
+        return 1; /* P2: (MAP_W-2, MAP_H-2) */
     }
     if (x >= (MAP_W - 3) && y <= 2) {
-        return 1; /* CPU1: (19,1) */
+        return 1; /* CPU1: (MAP_W-2, 1) */
     }
     if (x <= 2 && y >= (MAP_H - 3)) {
-        return 1; /* CPU2: (1,13) */
+        return 1; /* CPU2: (1, MAP_H-2) */
     }
     return 0;
 }
@@ -115,34 +115,36 @@ static GS_NOINLINE void gs_build_map_locked(unsigned char preset)
     }
 
     if (preset == 0U) {
-        /* プリセット 0: 対称ピラー + 中央付近の破壊可能壁 */
+        /* プリセット 0 (13x9 軽量アリーナ): 対称ピラー 4 本 + 破壊可能壁 6 個 */
         for (y = 2; y <= MAP_H - 3; y++) {
             for (x = 2; x <= MAP_W - 3; x++) {
                 if (gs_is_spawn_safe_zone(x, y)) {
                     continue;
                 }
-                if ((x % 4) == 0 && (y % 4) == 0) {
+                if ((y == 2 || y == MAP_H - 3) && (x == 4 || x == MAP_W - 5)) {
                     g_map_grid[y][x].terrain = TILE_WALL_HARD;
-                } else if ((x == 10 && (y == 3 || y == 5 || y == 9 || y == 11)) ||
-                           (y == 7 && (x == 5 || x == 7 || x == 13 || x == 15))) {
+                } else if ((y == 2 || y == MAP_H - 3) && x == (MAP_W / 2)) {
+                    g_map_grid[y][x].terrain = TILE_WALL_SOFT;
+                } else if (y == (MAP_H / 2) &&
+                           (x == 3 || x == 5 || x == 7 || x == 9)) {
                     g_map_grid[y][x].terrain = TILE_WALL_SOFT;
                 }
             }
         }
     } else {
-        /* プリセット 1: 回廊型アリーナ (中央広場 + 対称カバー壁) */
+        /* プリセット 1 (13x9 回廊アリーナ): 対称カバー壁 6 個 + 破壊可能壁 6 個 */
         for (y = 2; y <= MAP_H - 3; y++) {
             for (x = 2; x <= MAP_W - 3; x++) {
                 if (gs_is_spawn_safe_zone(x, y)) {
                     continue;
                 }
-                if ((x == 6 || x == 14) && (y == 3 || y == 4 || y == 10 || y == 11)) {
+                if ((x == 3 || x == MAP_W - 4) && (y == 3 || y == MAP_H - 4)) {
                     g_map_grid[y][x].terrain = TILE_WALL_HARD;
-                } else if ((y == 5 || y == 9) && (x == 8 || x == 12)) {
+                } else if (x == (MAP_W / 2) && (y == 2 || y == MAP_H - 3)) {
+                    g_map_grid[y][x].terrain = TILE_WALL_HARD;
+                } else if ((y == 3 || y == MAP_H - 4) && (x == 5 || x == 7)) {
                     g_map_grid[y][x].terrain = TILE_WALL_SOFT;
-                } else if (x == 10 && (y == 2 || y == 12)) {
-                    g_map_grid[y][x].terrain = TILE_WALL_HARD;
-                } else if (y == 7 && (x == 3 || x == 17)) {
+                } else if (y == (MAP_H / 2) && (x == 2 || x == MAP_W - 3)) {
                     g_map_grid[y][x].terrain = TILE_WALL_SOFT;
                 }
             }
