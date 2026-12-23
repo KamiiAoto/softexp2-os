@@ -111,6 +111,9 @@ static HAL_NOINLINE unsigned long hal_mmio_call(unsigned long op,
         for (i = 0; i < 8; i++) {
             if (addr == hal_led_addr[i]) {
                 vhal_reg_led[i] = (unsigned char)(val & 0xFFUL);
+#ifdef HAL_VIRTUAL_ON_LED_WRITE
+                HAL_VIRTUAL_ON_LED_WRITE(i, (unsigned char)(val & 0xFFUL));
+#endif
                 break;
             }
         }
@@ -278,21 +281,42 @@ HAL_NOINLINE void hal_uart_puts(int port, const char *s)
     }
 }
 
+/* 32bit 除算 (__udivsi3 / __umodsi3) を回避する 10 進変換ヘルパ */
+static int hal_u32_to_dec(unsigned long val, char *out_buf)
+{
+    static const unsigned long pow10[9] = {
+        1000000000UL, 100000000UL, 10000000UL, 1000000UL,
+        100000UL,     10000UL,     1000UL,     100UL,     10UL
+    };
+    int n = 0;
+    int started = 0;
+    int i;
+
+    for (i = 0; i < 9; i++) {
+        unsigned long p = pow10[i];
+        int digit = 0;
+        while (val >= p) {
+            val -= p;
+            digit++;
+        }
+        if (digit > 0 || started) {
+            out_buf[n++] = (char)('0' + digit);
+            started = 1;
+        }
+    }
+    out_buf[n++] = (char)('0' + (int)val);
+    return n;
+}
+
 HAL_NOINLINE void hal_uart_put_uint(int port, unsigned long val)
 {
     char buf[12]; /* 32bit 最大 10 桁 + 余裕 (スタック 12B のみ) */
-    int n = 0;
+    int n;
+    int i;
 
-    if (val == 0UL) {
-        hal_uart_putc(port, '0');
-        return;
-    }
-    while (val > 0UL && n < 12) {
-        buf[n++] = (char)('0' + (val % 10UL));
-        val /= 10UL;
-    }
-    while (n > 0) {
-        hal_uart_putc(port, buf[--n]);
+    n = hal_u32_to_dec(val, buf);
+    for (i = 0; i < n; i++) {
+        hal_uart_putc(port, buf[i]);
     }
 }
 
@@ -313,22 +337,15 @@ void hal_uart_put_int(int port, long val)
 HAL_NOINLINE void hal_uart_put_uint_pad(int port, unsigned long val, int width, char pad)
 {
     char buf[12];
-    int n = 0;
+    int n;
     int i;
 
-    if (val == 0UL) {
-        buf[n++] = '0';
-    } else {
-        while (val > 0UL && n < 12) {
-            buf[n++] = (char)('0' + (val % 10UL));
-            val /= 10UL;
-        }
-    }
+    n = hal_u32_to_dec(val, buf);
     for (i = n; i < width; i++) {
         hal_uart_putc(port, pad);
     }
-    while (n > 0) {
-        hal_uart_putc(port, buf[--n]);
+    for (i = 0; i < n; i++) {
+        hal_uart_putc(port, buf[i]);
     }
 }
 

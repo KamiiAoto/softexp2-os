@@ -1,15 +1,15 @@
 /***************************************************************
- * user_tanabe.c : Phase C 完全版エントリポイント
- *                 (リアルタイム陣取り／爆弾バトル・2 端末独立差分描画)
+ * user_tanabe.c : リアルタイム陣取り／爆弾バトル・2 端末独立差分描画
+ *                 (SPEC.md 準拠・13x9 軽量版・8 桁 LED 対応)
  *
  *   ビルド: make user_tanabe  (Makefile / Makefile.3 は変更しない)
  *   登録タスク (全 6 タスク <= NUMTASK=8):
  *     1. task_io   (10ms  : 物理 SW/ボタン読取・デバウンス・ポーズ/リセット)
- *     2. task_p1   (EVT   : P1 移動・スキル発動)
- *     3. task_p2   (EVT   : P2 移動・スキル発動)
- *     4. task_cpu  (200ms : CPU1 / CPU2 自律移動・回避・ボム)
- *     5. task_rng  (250ms : PRNG アイテム湧き・ボム爆発・60秒制限時間/勝敗)
- *     6. task_draw (66ms  : スナップショット取得・USB0/USB1 差分描画/リザルト)
+ *     2. task_p1   (EVT   : P1 移動・ボム設置)
+ *     3. task_p2   (EVT   : P2 移動・ボム設置)
+ *     4. task_cpu  (500ms : CPU1 / CPU2 自律移動・回避・ボム)
+ *     5. task_rng  (250ms : カウントダウン・アイテム湧き・爆発・リスポーン・勝敗)
+ *     6. task_draw (80ms  : スナップショット取得・USB0/USB1 差分描画・LED出力)
  ***************************************************************/
 #include "mtk_c.h"
 #include "tanabe/app_config.h"
@@ -51,6 +51,7 @@ int main(void)
     unsigned char sw0;
     unsigned char initial_preset;
     unsigned char initial_cpu;
+    unsigned char initial_short_time;
 
     /* 本アプリは stdio (fdopen/malloc) を使わず outbyte() 直接出力のため
      * init_com_streams() は呼ばない (動的メモリ確保の完全排除) */
@@ -59,13 +60,14 @@ int main(void)
     init_sem_count();
     init_app_semaphores();
 
-    /* 起動時の B6 (マッププリセット) / B5 (CPU 有効) を反映 */
-    sw0            = hal_read_togglesw();
-    initial_preset = (sw0 & SW_MAP_PRESET) ? 1U : 0U;
-    initial_cpu    = (sw0 & SW_CPU_ENABLE) ? 1U : 0U;
+    /* 起動時の B4 (試合時間) / B5 (CPU 有効) / B6 (マッププリセット) を反映 */
+    sw0                = hal_read_togglesw();
+    initial_short_time = (sw0 & SW_TIME_SHORT) ? 1U : 0U;
+    initial_cpu        = (sw0 & SW_CPU_ENABLE) ? 1U : 0U;
+    initial_preset     = (sw0 & SW_MAP_PRESET) ? 1U : 0U;
 
     ev_queue_init_all();
-    gs_init_world(initial_preset, initial_cpu);
+    gs_init_world(initial_preset, initial_cpu, initial_short_time);
     rnd_init();
     tsk_init();
 
